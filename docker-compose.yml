@@ -1,0 +1,40 @@
+services:
+  pdfkit:
+    build: .
+    image: pdfkit:latest
+    ports:
+      - "8080:8000"
+    environment:
+      MAX_UPLOAD_MB: "100"        # max total upload per request
+      MAX_JOBS: "8"               # concurrent jobs per worker
+      MAX_HEAVY_JOBS: "2"         # concurrent LibreOffice/OCR/compress jobs per worker
+      RATE_LIMIT_PER_MIN: "30"    # requests per IP per minute (0 = off)
+      TRUST_PROXY: "true"         # read client IP from X-Forwarded-For (only behind a proxy you control)
+      WORKERS: "2"
+      PUBLIC_URL: ""              # e.g. https://pdf.example.com — used in sitemap.xml / robots.txt
+      ADMIN_TOKEN: ""             # set to enable GET /api/admin/stats (Authorization: Bearer <token>)
+      # SENTRY_DSN: ""            # optional error monitoring (also add sentry-sdk to backend/requirements.txt)
+      # Accounts & plans (see README "Accounts, plans & payments")
+      ANON_DAILY_TASKS: "10"
+      FREE_DAILY_TASKS: "30"
+      ANON_MAX_MB: "25"
+      FREE_MAX_MB: "50"
+      STRIPE_SECRET_KEY: ""
+      STRIPE_WEBHOOK_SECRET: ""
+      STRIPE_PRICE_MONTHLY: ""
+      STRIPE_PRICE_YEARLY: ""
+      PRO_PRICE_MONTHLY_LABEL: "$5"
+      PRO_PRICE_YEARLY_LABEL: "$48"
+      SMTP_HOST: ""               # for password-reset emails
+      SMTP_PORT: "587"
+      SMTP_USER: ""
+      SMTP_PASSWORD: ""
+      SMTP_FROM: ""
+    volumes:
+      - pdfkit-data:/data          # user accounts database
+    tmpfs:
+      - /tmp:size=2g
+    restart: unless-stopped
+
+volumes:
+  pdfkit-data:

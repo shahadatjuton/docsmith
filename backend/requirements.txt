@@ -1,0 +1,11 @@
+fastapi==0.163.1
+uvicorn[standard]==0.54.0
+python-multipart==0.0.34
+pymupdf==2.1
+pdf2docx==0.5.13
+python-pptx==1.0.2
+openpyxl==3.1.5
+pillow==13.0.0
+pillow-heif==1.9.0
+pymupdf4llm==2.1
+stripe==11.6.0

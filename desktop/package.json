@@ -1,0 +1,87 @@
+{
+  "name": "pdfkit-desktop",
+  "productName": "PDFKit",
+  "version": "1.0.0",
+  "description": "All-in-one PDF tools: read, edit, sign, merge, compress and convert PDFs — works offline.",
+  "author": "PDFKit",
+  "license": "AGPL-3.0-or-later",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "build:web": "npm --prefix ../frontend run build",
+    "build:server": "node scripts/build-server.mjs",
+    "dist": "npm run build:web && npm run build:server && electron-builder --publish never",
+    "dist:dir": "electron-builder --dir"
+  },
+  "devDependencies": {
+    "electron": "33.2.1",
+    "electron-builder": "25.1.8"
+  },
+  "build": {
+    "appId": "app.pdfkit.desktop",
+    "productName": "PDFKit",
+    "copyright": "PDFKit",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "splash.html",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../backend/dist/pdfkit-server",
+        "to": "server"
+      },
+      {
+        "from": "../frontend/dist",
+        "to": "web"
+      }
+    ],
+    "fileAssociations": [
+      {
+        "ext": "pdf",
+        "name": "PDF Document",
+        "description": "PDF Document",
+        "role": "Viewer",
+        "mimeType": "application/pdf"
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "artifactName": "PDFKit-Setup-${version}.${ext}"
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "category": "public.app-category.productivity",
+      "icon": "build/icon.png"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Office",
+      "icon": "build/icon.png",
+      "maintainer": "PDFKit"
+    }
+  },
+  "dependencies": {
+    "electron-updater": "6.3.9"
+  }
+}

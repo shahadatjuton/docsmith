@@ -1,0 +1,120 @@
+import { lazy, Suspense, useEffect } from 'react';
+import { Link, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { Crown, Settings as SettingsIcon, ShieldCheck, UserRound } from 'lucide-react';
+import { accountsAvailable, canPurchase, useAuth } from './lib/auth';
+import { setHandoff } from './lib/handoff';
+import { isDesktop, isNative, listenForOpenedFiles } from './lib/platform';
+import ErrorBoundary from './components/ErrorBoundary';
+import Home from './pages/Home';
+import { Privacy, Terms } from './pages/Legal';
+import ToolPage from './pages/ToolPage';
+
+const Viewer = lazy(() => import('./pages/Viewer'));
+const Editor = lazy(() => import('./pages/Editor'));
+const Organize = lazy(() => import('./pages/Organize'));
+const Settings = lazy(() => import('./pages/Settings'));
+const AccountPages = import('./pages/AccountPages');
+const Login = lazy(() => AccountPages.then((m) => ({ default: () => <m.AuthForm mode="login" /> })));
+const Signup = lazy(() => AccountPages.then((m) => ({ default: () => <m.AuthForm mode="signup" /> })));
+const ForgotPassword = lazy(() => AccountPages.then((m) => ({ default: m.ForgotPassword })));
+const ResetPassword = lazy(() => AccountPages.then((m) => ({ default: m.ResetPassword })));
+const Account = lazy(() => AccountPages.then((m) => ({ default: m.Account })));
+const Pricing = lazy(() => AccountPages.then((m) => ({ default: m.Pricing })));
+
+function Logo() {
+  return (
+    <Link to="/" className="logo" aria-label="PDFKit home">
+      <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden><rect width="32" height="32" rx="7" fill="var(--brand)" /><path d="M10 7h9l5 5v13H10z" fill="#fff" /><path d="M19 7v5h5" fill="#f6b4b2" /><rect x="13" y="16" width="8" height="2" rx="1" fill="var(--brand)" /><rect x="13" y="20" width="6" height="2" rx="1" fill="var(--brand)" /></svg>
+      <span>PDF<b>Kit</b></span>
+    </Link>
+  );
+}
+
+export default function App() {
+  const location = useLocation();
+  const { pathname } = location;
+  const navigate = useNavigate();
+  const fullscreen = /^\/(view|edit|sign|organize)/.test(pathname);
+  const { user } = useAuth();
+  // Braces matter: newer browsers return a Promise from scrollTo, which React would treat as a cleanup.
+  useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
+
+  // Desktop: open PDFs passed by the OS ("Open with PDFKit", double-click, drag onto the app icon).
+  useEffect(() => {
+    const bridge = window.pdfkitDesktop;
+    if (!bridge) return;
+    const open = (f: { name: string; data: Uint8Array }) => {
+      setHandoff([new File([f.data], f.name, { type: 'application/pdf' })]);
+      navigate('/view', { state: { opened: Date.now() } });
+    };
+    bridge.takeOpenedFile().then((f) => f && open(f));
+    bridge.onOpenFile(open);
+  }, [navigate]);
+
+  // Mobile: PDFs opened from other apps ("Open with PDFKit" / "Share → PDFKit").
+  useEffect(() => {
+    listenForOpenedFiles(
+      (file) => { setHandoff([file]); navigate('/view', { state: { opened: Date.now() } }); },
+      (msg) => window.alert(msg),
+    );
+  }, [navigate]);
+
+  const footer = isDesktop()
+    ? 'Everything is processed on this computer — your files never leave it.'
+    : isNative()
+      ? 'Reading, editing, signing and organizing happen on this device. Server tools send the file to your PDFKit server, which deletes it right after processing.'
+      : 'Your files are processed securely and deleted from the server right after processing. Reading, editing, signing and organizing happen entirely in your browser.';
+
+  return (
+    <div className={`app ${fullscreen ? 'app--full' : ''}`}>
+      <header className="topbar">
+        <Logo />
+        <nav className="topnav">
+          <NavLink to="/view">Read</NavLink>
+          <NavLink to="/edit">Edit</NavLink>
+          <NavLink to="/tool/merge">Merge</NavLink>
+          <NavLink to="/tool/compress">Compress</NavLink>
+          <NavLink to="/tool/pdf-to-word" className="hide-sm">Convert</NavLink>
+          <NavLink to="/" end>All tools</NavLink>
+        </nav>
+        <div className="topbar__right">
+          {canPurchase() && <NavLink to="/pricing" className="hide-sm topnav-link">Pricing</NavLink>}
+          {accountsAvailable() && (user
+            ? <NavLink to="/account" className="account-link" title={user.email}>{user.plan === 'pro' ? <Crown size={16} /> : <UserRound size={16} />}<span className="hide-sm">Account</span></NavLink>
+            : <NavLink to="/login" className="btn btn--sm">Log in</NavLink>)}
+          <NavLink to="/settings" className="settings-link" aria-label="Settings" title="Settings"><SettingsIcon size={18} /></NavLink>
+        </div>
+      </header>
+      <main className="main">
+        <ErrorBoundary resetKey={pathname}>
+        <Suspense fallback={<div className="center-msg">Loading…</div>}>
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/tool/:id" element={<ToolPage />} />
+            <Route path="/view" element={<Viewer key={location.key} />} />
+            <Route path="/settings" element={<Settings />} />
+            <Route path="/privacy" element={<Privacy />} />
+            <Route path="/login" element={<Login />} />
+            <Route path="/signup" element={<Signup />} />
+            <Route path="/forgot-password" element={<ForgotPassword />} />
+            <Route path="/reset-password" element={<ResetPassword />} />
+            <Route path="/account" element={<Account />} />
+            <Route path="/pricing" element={<Pricing />} />
+            <Route path="/terms" element={<Terms />} />
+            <Route path="/edit" element={<Editor mode="edit" />} />
+            <Route path="/sign" element={<Editor mode="sign" />} />
+            <Route path="/organize" element={<Organize />} />
+            <Route path="*" element={<div className="center-msg"><h2>Page not found</h2><Link to="/">Back to all tools</Link></div>} />
+          </Routes>
+        </Suspense>
+        </ErrorBoundary>
+      </main>
+      {!fullscreen && (
+        <footer className="footer">
+          <ShieldCheck size={16} aria-hidden />
+          <span>{footer} <Link to="/privacy">Privacy</Link> · <Link to="/terms">Terms</Link></span>
+        </footer>
+      )}
+    </div>
+  );
+}

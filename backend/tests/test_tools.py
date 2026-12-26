@@ -1,0 +1,380 @@
+"""End-to-end smoke tests for every tool. Run: python -m pytest backend/tests -q"""
+from __future__ import annotations
+
+import io
+import zipfile
+
+import pymupdf
+import pytest
+from fastapi.testclient import TestClient
+from PIL import Image
+
+from app.main import app
+from app.utils import which
+
+client = TestClient(app)
+
+
+def make_pdf(pages: int = 3, with_table: bool = True) -> bytes:
+    doc = pymupdf.open()
+    for i in range(pages):
+        page = doc.new_page()
+        page.insert_text((72, 72), f"Hello page {i + 1} contact: jane@example.com", fontsize=14)
+        if with_table:
+            y = 120
+            for r, row in enumerate([("Name", "Qty", "Price"), ("Apple", "3", "1.50"), ("Pear", "10", "2.25")]):
+                for c, cell in enumerate(row):
+                    rect = pymupdf.Rect(72 + c * 120, y + r * 24, 192 + c * 120, y + 24 + r * 24)
+                    page.draw_rect(rect, color=(0, 0, 0), width=0.8)
+                    page.insert_text((rect.x0 + 4, rect.y1 - 7), cell, fontsize=11)
+        pix = pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, 400, 300), 0)
+        pix.set_rect(pix.irect, (30, 120, 200))
+        page.insert_image(pymupdf.Rect(72, 300, 472, 600), pixmap=pix)
+    return doc.tobytes()
+
+
+def make_png() -> bytes:
+    buf = io.BytesIO()
+    Image.new("RGB", (300, 200), (200, 50, 50)).save(buf, "PNG")
+    return buf.getvalue()
+
+
+PDF = ("doc.pdf", make_pdf(), "application/pdf")
+PDF2 = ("other.pdf", make_pdf(2), "application/pdf")
+PNG = ("pic.png", make_png(), "image/png")
+
+
+def call(tool, files, **opts):
+    return client.post(f"/api/tools/{tool}", files=[("files", f) for f in files], data=opts)
+
+
+def ok(resp, ext):
+    assert resp.status_code == 200, resp.text
+    cd = resp.headers["content-disposition"]
+    assert ext in cd, cd
+    assert len(resp.content) > 50
+    return resp.content
+
+
+def pdf_pages(data: bytes) -> int:
+    return pymupdf.open("pdf", data).page_count
+
+
+def test_capabilities():
+    assert "merge" in client.get("/api/capabilities").json()["tools"]
+
+
+def test_merge():
+    assert pdf_pages(ok(call("merge", [PDF, PDF2, PNG]), ".pdf")) == 6
+
+
+def test_split_ranges_zip():
+    data = ok(call("split", [PDF], mode="ranges", ranges="1-2,3"), ".zip")
+    assert len(zipfile.ZipFile(io.BytesIO(data)).namelist()) == 2
+
+
+def test_split_bad_range():
+    r = call("split", [PDF], mode="ranges", ranges="5-9")
+    assert r.status_code == 400 and "outside" in r.json()["detail"]
+
+
+def test_remove_extract_rotate():
+    assert pdf_pages(ok(call("remove_pages", [PDF], pages="2"), ".pdf")) == 2
+    assert pdf_pages(ok(call("extract_pages", [PDF], pages="3,1"), ".pdf")) == 2
+    rot = pymupdf.open("pdf", ok(call("rotate", [PDF], angle="90", pages="1"), ".pdf"))
+    assert rot[0].rotation == 90 and rot[1].rotation == 0
+
+
+def test_compress_never_bigger():
+    data = ok(call("compress", [PDF], level="high"), ".pdf")
+    assert len(data) <= len(PDF[1])
+
+
+@pytest.mark.parametrize("tool,ext,opts", [
+    ("pdf_to_word", ".docx", {}),
+    ("pdf_to_excel", ".xlsx", {}),
+    ("pdf_to_powerpoint", ".pptx", {"dpi": "72"}),
+    ("pdf_to_image", ".zip", {"format": "jpg", "dpi": "72"}),
+    ("pdf_to_text", ".txt", {}),
+    ("pdf_to_html", ".html", {}),
+    ("repair", ".pdf", {}),
+    ("crop", ".pdf", {"top": "10", "left": "10"}),
+    ("extract_images", ".zip", {}),
+    ("watermark", ".pdf", {"text": "CONFIDENTIAL", "position": "tiled"}),
+    ("page_numbers", ".pdf", {"template": "Page {n} of {total}", "position": "bottom-right"}),
+    ("header_footer", ".pdf", {"header": "{filename}", "footer": "{date}"}),
+    ("redact", ".pdf", {"terms": "Apple", "emails": "true"}),
+    ("flatten", ".pdf", {}),
+    ("metadata", ".pdf", {"title": "My title", "author": "Me"}),
+    ("grayscale", ".pdf", {}),
+])
+def test_single_file_tools(tool, ext, opts):
+    ok(call(tool, [PDF], **opts), ext)
+
+
+def test_excel_has_table():
+    from openpyxl import load_workbook
+
+    wb = load_workbook(io.BytesIO(ok(call("pdf_to_excel", [PDF]), ".xlsx")))
+    values = [c.value for row in wb.worksheets[0].iter_rows() for c in row]
+    assert "Apple" in values and 10 in values
+
+
+def test_redact_removes_text():
+    data = ok(call("redact", [PDF], terms="Apple", emails="true"), ".pdf")
+    text = pymupdf.open("pdf", data)[0].get_text()
+    assert "Apple" not in text and "jane@example.com" not in text and "Pear" in text
+
+
+def test_image_watermark():
+    ok(call("watermark", [PDF, PNG], opacity="0.5"), ".pdf")
+
+
+def test_images_to_pdf():
+    assert pdf_pages(ok(call("images_to_pdf", [PNG, PNG], page_size="a4", margin="10"), ".pdf")) == 2
+
+
+def test_protect_and_unlock():
+    locked = ok(call("protect", [PDF], password="secret123"), ".pdf")
+    assert pymupdf.open("pdf", locked).needs_pass
+    r = call("merge", [("locked.pdf", locked, "application/pdf"), PDF])
+    assert r.status_code == 400 and "password" in r.json()["detail"]
+    assert call("unlock", [("l.pdf", locked, "application/pdf")], password="nope").status_code == 400
+    unlocked = ok(call("unlock", [("l.pdf", locked, "application/pdf")], password="secret123"), ".pdf")
+    assert not pymupdf.open("pdf", unlocked).needs_pass
+
+
+def test_rejects_wrong_type():
+    r = call("compress", [("x.exe", b"MZ...", "application/octet-stream")])
+    assert r.status_code == 400
+
+
+def test_rejects_garbage_pdf():
+    r = call("compress", [("x.pdf", b"not a pdf", "application/pdf")])
+    assert r.status_code == 400
+
+
+@pytest.mark.skipif(not which("soffice", "libreoffice"), reason="LibreOffice not installed")
+def test_office_to_pdf():
+    ok(call("office_to_pdf", [("note.txt", b"Hello world", "text/plain")]), ".pdf")
+
+
+@pytest.mark.skipif(not which("tesseract"), reason="Tesseract not installed")
+def test_ocr():
+    ok(call("ocr", [PDF], skip_text="false", dpi="100"), ".pdf")
+
+
+def test_unicode_text_tools():
+    """Bengali / Hindi / Arabic / Cyrillic text is shaped with the bundled Noto fonts, also on rotated pages."""
+    doc = pymupdf.open("pdf", make_pdf(2))
+    doc[1].set_rotation(90)
+    src = ("r.pdf", doc.tobytes(), "application/pdf")
+    out = ok(call("watermark", [src], text="গোপনীয় CONFIDENTIAL", rotation="30"), ".pdf")
+    out = ok(call("page_numbers", [("a.pdf", out, "application/pdf")], template="পৃষ্ঠা {n} / {total}"), ".pdf")
+    out = ok(call("header_footer", [("b.pdf", out, "application/pdf")], header="नमस्ते — مرحبا — Привет"), ".pdf")
+    result = pymupdf.open("pdf", out)
+    assert "CONFIDENTIAL" in result[0].get_text() and "Привет" in result[1].get_text()
+    assert len(out) < len(src[1]) * 2  # fonts are subset, not embedded whole per stamp
+
+
+def test_scanned_pdf_warning_and_reserved_fields():
+    scanned = pymupdf.open()
+    page = scanned.new_page()
+    pix = pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, 300, 300), 0)
+    pix.set_rect(pix.irect, (200, 200, 200))
+    page.insert_image(page.rect, pixmap=pix)
+    r = call("pdf_to_word", [("scan.pdf", scanned.tobytes(), "application/pdf")])
+    assert r.status_code == 200 and "OCR" in r.headers.get("x-pdfkit-warning", "")
+    r = call("pdf_to_word", [PDF], __warning="injected")
+    assert "x-pdfkit-warning" not in r.headers
+
+
+def test_seo_and_monitoring_endpoints(monkeypatch):
+    import app.main as m
+
+    assert "Sitemap:" in client.get("/robots.txt").text
+    assert "<urlset" in client.get("/sitemap.xml").text
+    assert client.post("/api/client-error", content=b"TypeError: boom").json() == {"ok": True}
+    assert client.get("/api/admin/stats").status_code == 404  # disabled without ADMIN_TOKEN
+    monkeypatch.setattr(m, "ADMIN_TOKEN", "secret")
+    assert client.get("/api/admin/stats", headers={"Authorization": "Bearer wrong"}).status_code == 404
+    stats = client.get("/api/admin/stats", headers={"Authorization": "Bearer secret"}).json()
+    assert stats["tools"]["merge"]["ok"] >= 1
+
+
+# --------------------------------------------------------------------------- new tools
+
+
+def make_photo(fmt="JPEG", size=(1200, 800), alpha=False) -> bytes:
+    """A noisy gradient so compression has real work to do."""
+    import random
+
+    random.seed(1)
+    im = Image.new("RGBA" if alpha else "RGB", size)
+    px = im.load()
+    for y in range(0, size[1]):
+        for x in range(0, size[0]):
+            n = random.randint(0, 30)
+            c = (x * 255 // size[0], y * 255 // size[1], 128 + n)
+            px[x, y] = c + ((255 if x > 50 else 0),) if alpha else c
+    buf = io.BytesIO()
+    im.save(buf, fmt, quality=98) if fmt == "JPEG" else im.save(buf, fmt)
+    return buf.getvalue()
+
+
+JPG_BIG = ("photo.jpg", make_photo(), "image/jpeg")
+PNG_ALPHA = ("logo.png", make_photo("PNG", (400, 300), alpha=True), "image/png")
+
+
+def img(data: bytes) -> Image.Image:
+    return Image.open(io.BytesIO(data))
+
+
+@pytest.mark.parametrize("fmt,pil", [("jpg", "JPEG"), ("png", "PNG"), ("webp", "WEBP"), ("avif", "AVIF"),
+                                     ("gif", "GIF"), ("bmp", "BMP"), ("tiff", "TIFF"), ("ico", "ICO")])
+def test_image_convert(fmt, pil):
+    data = ok(call("image_convert", [PNG_ALPHA], format=fmt), f".{fmt}")
+    assert img(data).format == pil
+
+
+def test_image_convert_many_zips_and_flattens_alpha():
+    data = ok(call("image_convert", [PNG_ALPHA, JPG_BIG], format="jpg", background="#00ff00"), ".zip")
+    with zipfile.ZipFile(io.BytesIO(data)) as zf:
+        names = zf.namelist()
+        assert sorted(names) == ["logo.jpg", "photo.jpg"]
+        corner = Image.open(zf.open("logo.jpg")).getpixel((5, 5))
+        assert corner[1] > 200 and corner[0] < 60  # transparent area painted green
+
+
+def test_heic_roundtrip():
+    from app.tools import HEIF_SUPPORT
+
+    if not HEIF_SUPPORT:
+        pytest.skip("pillow-heif not installed")
+    heic = ok(call("image_convert", [JPG_BIG], format="heic"), ".heic")
+    back = ok(call("image_convert", [("phone.heic", heic, "image/heic")], format="jpg"), ".jpg")
+    assert img(back).size == (1200, 800)
+    ok(call("images_to_pdf", [("phone.heic", heic, "image/heic")]), ".pdf")
+
+
+def test_image_compress_keeps_resolution():
+    data = ok(call("image_compress", [JPG_BIG], quality="70"), ".jpg")
+    assert len(data) < len(JPG_BIG[1])
+    assert img(data).size == (1200, 800)
+
+
+def test_image_compress_lossy_png_and_webp():
+    png = ok(call("image_compress", [PNG_ALPHA]), ".png")
+    assert len(png) < len(PNG_ALPHA[1])
+    webp = ok(call("image_compress", [PNG_ALPHA], format="webp"), ".webp")
+    assert img(webp).mode == "RGBA"
+
+
+def test_image_compress_target_size():
+    data = ok(call("image_compress", [JPG_BIG], mode="target", target_kb="60"), ".jpg")
+    assert len(data) <= 60 * 1024
+    assert img(data).size == (1200, 800)
+    assert call("image_compress", [JPG_BIG], mode="target", target_kb="1").status_code == 400
+
+
+def test_image_resize():
+    data = ok(call("image_resize", [JPG_BIG], mode="percent", percent="50"), ".jpg")
+    assert img(data).size == (600, 400)
+    data = ok(call("image_resize", [JPG_BIG], mode="dimensions", width="300"), ".jpg")
+    assert img(data).size == (300, 200)
+    data = ok(call("image_resize", [JPG_BIG], mode="dimensions", width="300", height="300", keep_ratio="false"), ".jpg")
+    assert img(data).size == (300, 300)
+    data = ok(call("image_resize", [JPG_BIG], mode="none", rotate="90", flip="horizontal", format="png"), ".png")
+    assert img(data).size == (800, 1200)
+
+
+def test_merge_order_interleave_and_blank():
+    a = ("a.pdf", make_pdf(2, with_table=False), "application/pdf")
+    b = ("b.pdf", make_pdf(2, with_table=False), "application/pdf")
+    data = ok(call("merge", [a, b], order="interleave"), ".pdf")
+    assert pdf_pages(data) == 4
+    data = ok(call("merge", [a, b, PNG], blank_between="true"), ".pdf")
+    assert pdf_pages(data) == 2 + 2 + 1 + 2
+    data = ok(call("merge", [("p10.pdf", a[1], "application/pdf"), ("p2.pdf", make_pdf(1), "application/pdf")],
+                   order="name"), ".pdf")
+    assert pymupdf.open("pdf", data).get_toc()[0][1] == "p2"
+
+
+@pytest.mark.skipif(not which("soffice", "libreoffice"), reason="LibreOffice not installed")
+def test_merge_with_office_file():
+    data = ok(call("merge", [PDF, ("note.txt", b"hello world", "text/plain")]), ".pdf")
+    assert pdf_pages(data) >= 4
+
+
+def test_split_by_size_and_bookmarks():
+    data = ok(call("split", [PDF], mode="size", max_mb="0.001"), ".zip")
+    assert len(zipfile.ZipFile(io.BytesIO(data)).namelist()) == 3
+    doc = pymupdf.open("pdf", make_pdf(4))
+    doc.set_toc([[1, "One", 1], [1, "Two", 3]])
+    data = ok(call("split", [("book.pdf", doc.tobytes(), "application/pdf")], mode="bookmarks"), ".zip")
+    assert len(zipfile.ZipFile(io.BytesIO(data)).namelist()) == 2
+    assert call("split", [PDF], mode="bookmarks").status_code == 400
+
+
+def test_compress_target():
+    ok(call("compress", [PDF], level="target", target_mb="50"), ".pdf")
+
+
+def test_remove_blank():
+    doc = pymupdf.open("pdf", make_pdf(2))
+    doc.new_page(1)
+    data = ok(call("remove_blank", [("b.pdf", doc.tobytes(), "application/pdf")]), ".pdf")
+    assert pdf_pages(data) == 2
+    assert call("remove_blank", [PDF]).status_code == 400
+
+
+@pytest.mark.parametrize("per,sheets", [("2", 2), ("4", 1), ("9", 1)])
+def test_nup(per, sheets):
+    assert pdf_pages(ok(call("nup", [PDF], per_sheet=per, borders="true"), ".pdf")) == sheets
+
+
+def test_page_size():
+    data = ok(call("page_size", [PDF], size="letter"), ".pdf")
+    r = pymupdf.open("pdf", data)[0].rect
+    assert round(r.width) == 612 and round(r.height) == 792
+
+
+def test_compare():
+    doc = pymupdf.open("pdf", make_pdf(2))
+    doc[0].insert_text((72, 700), "A brand new sentence", fontsize=12)
+    data = ok(call("compare", [PDF, ("new.pdf", doc.tobytes(), "application/pdf")]), ".pdf")
+    out = pymupdf.open("pdf", data)
+    assert out.page_count == 1 + 3
+    assert "Words added: 4" in out[0].get_text()
+
+
+def test_remove_annotations_and_sanitize():
+    doc = pymupdf.open("pdf", make_pdf(1))
+    doc[0].add_text_annot((100, 100), "note")
+    doc.embfile_add("secret.txt", b"secret")
+    doc.set_metadata({"author": "Someone"})
+    raw = ("a.pdf", doc.tobytes(), "application/pdf")
+    out = pymupdf.open("pdf", ok(call("remove_annotations", [raw]), ".pdf"))
+    assert not list(out[0].annots())
+    out = pymupdf.open("pdf", ok(call("sanitize", [raw], comments="true"), ".pdf"))
+    assert out.embfile_count() == 0 and not out.metadata.get("author")
+
+
+def test_ebook_to_pdf():
+    import zipfile as zf_mod
+
+    buf = io.BytesIO()
+    with zf_mod.ZipFile(buf, "w") as z:
+        z.writestr("mimetype", "application/epub+zip", compress_type=zf_mod.ZIP_STORED)
+        z.writestr("META-INF/container.xml", '<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="c.opf" media-type="application/oebps-package+xml"/></rootfiles></container>')
+        z.writestr("c.opf", '<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="2.0" unique-identifier="i"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>T</dc:title><dc:identifier id="i">x</dc:identifier></metadata><manifest><item id="c1" href="c1.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c1"/></spine></package>')
+        z.writestr("c1.xhtml", '<html xmlns="http://www.w3.org/1999/xhtml"><body><h1>Chapter</h1><p>' + "Words here. " * 400 + "</p></body></html>")
+    data = ok(call("ebook_to_pdf", [("book.epub", buf.getvalue(), "application/epub+zip")]), ".pdf")
+    assert "Chapter" in pymupdf.open("pdf", data)[0].get_text()
+
+
+def test_pdf_to_markdown_and_csv():
+    md = ok(call("pdf_to_markdown", [PDF]), ".md").decode()
+    assert "Hello page 1" in md
+    csv = ok(call("pdf_to_excel", [PDF], format="csv"), ".zip")
+    assert len(zipfile.ZipFile(io.BytesIO(csv)).namelist()) >= 3
