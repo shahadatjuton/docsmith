@@ -1,11 +1,11 @@
 /**
- * Accounts on the PDFKit server: login state, plan & usage, Stripe checkout/portal.
+ * Accounts on the Docsmith server: login state, plan & usage, Stripe checkout/portal.
  * The session token is kept in localStorage and sent as a Bearer header (works for web, desktop and mobile).
  */
 import { useSyncExternalStore } from 'react';
 import { apiBase, isDesktop, isNative } from './platform';
 
-const TOKEN_KEY = 'pdfkit.token';
+const TOKEN_KEY = 'docsmith.token';
 
 export interface PlanLimits { daily_tasks: number; max_mb: number }
 export interface User {

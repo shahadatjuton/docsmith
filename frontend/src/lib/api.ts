@@ -30,12 +30,12 @@ export function getCapabilities(refresh = false) {
   return capsPromise;
 }
 
-/** Check that a server URL hosts the PDFKit API. */
+/** Check that a server URL hosts the Docsmith API. */
 export async function testServer(url: string): Promise<Capabilities> {
   const r = await fetch(`${url.replace(/\/$/, '')}/api/capabilities`);
   if (!r.ok) throw new Error(`Server answered with status ${r.status}.`);
   const body = await r.json();
-  if (!Array.isArray(body?.tools)) throw new Error('This address is not a PDFKit server.');
+  if (!Array.isArray(body?.tools)) throw new Error('This address is not a Docsmith server.');
   return body;
 }
 
@@ -86,7 +86,7 @@ export function runTool(
           blob: xhr.response,
           filename: filenameFrom(xhr.getResponseHeader('Content-Disposition'), 'result'),
           originalSize: Number(xhr.getResponseHeader('X-Original-Size')) || files.reduce((s, f) => s + f.size, 0),
-          warning: decodeURIComponent(xhr.getResponseHeader('X-PDFKit-Warning') ?? '') || undefined,
+          warning: decodeURIComponent(xhr.getResponseHeader('X-Docsmith-Warning') ?? '') || undefined,
         });
         return;
       }

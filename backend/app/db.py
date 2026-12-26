@@ -1,7 +1,7 @@
 """Tiny SQLite data layer for accounts, sessions, password resets and daily usage.
 
 SQLite in WAL mode handles a single server comfortably (thousands of users). The database file lives at
-DATABASE_PATH (default backend/data/pdfkit.db; /data/pdfkit.db in Docker — mount it as a volume).
+DATABASE_PATH (default backend/data/docsmith.db; /data/docsmith.db in Docker — mount it as a volume).
 """
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 
-DB_PATH = Path(os.environ.get("DATABASE_PATH", Path(__file__).resolve().parents[1] / "data" / "pdfkit.db"))
+DB_PATH = Path(os.environ.get("DATABASE_PATH", Path(__file__).resolve().parents[1] / "data" / "docsmith.db"))
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (

@@ -32,7 +32,7 @@ def _exit_with_parent(pid: int) -> None:
 
 
 def main() -> None:
-    p = argparse.ArgumentParser(description="PDFKit API server")
+    p = argparse.ArgumentParser(description="Docsmith API server")
     p.add_argument("--host", default="127.0.0.1")
     p.add_argument("--port", type=int, default=8765)
     p.add_argument("--static", help="Folder with the built frontend")

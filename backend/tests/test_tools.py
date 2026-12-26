@@ -184,9 +184,9 @@ def test_scanned_pdf_warning_and_reserved_fields():
     pix.set_rect(pix.irect, (200, 200, 200))
     page.insert_image(page.rect, pixmap=pix)
     r = call("pdf_to_word", [("scan.pdf", scanned.tobytes(), "application/pdf")])
-    assert r.status_code == 200 and "OCR" in r.headers.get("x-pdfkit-warning", "")
+    assert r.status_code == 200 and "OCR" in r.headers.get("x-docsmith-warning", "")
     r = call("pdf_to_word", [PDF], __warning="injected")
-    assert "x-pdfkit-warning" not in r.headers
+    assert "x-docsmith-warning" not in r.headers
 
 
 def test_seo_and_monitoring_endpoints(monkeypatch):

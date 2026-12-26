@@ -28,9 +28,9 @@ export interface El {
 }
 
 export const FONT_CSS: Record<FontKey, string> = {
-  helv: '"PDFKit Script", Helvetica, Arial, sans-serif',
-  times: '"PDFKit Script", "Times New Roman", Times, serif',
-  courier: '"PDFKit Script", "Courier New", Courier, monospace',
+  helv: '"Docsmith Script", Helvetica, Arial, sans-serif',
+  times: '"Docsmith Script", "Times New Roman", Times, serif',
+  courier: '"Docsmith Script", "Courier New", Courier, monospace',
 };
 /** Distance from the top of a line box (line-height 1.2) to the baseline, as a fraction of the font size. */
 const BASELINE: Record<FontKey, number> = { helv: 0.947, times: 0.937, courier: 0.866 };

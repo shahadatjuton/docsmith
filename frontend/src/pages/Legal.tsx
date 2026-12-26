@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 
-const SITE = 'PDFKit';
+const SITE = 'Docsmith';
 
 export function Privacy() {
   useEffect(() => { document.title = `Privacy — ${SITE}`; }, []);

@@ -1,4 +1,4 @@
-# PDFKit — all-in-one PDF tools (web, desktop, mobile)
+# Docsmith — all-in-one PDF tools (web, desktop, mobile)
 
 One codebase, three apps:
 
@@ -31,8 +31,8 @@ backend/    FastAPI. PyMuPDF, pdf2docx, python-pptx, openpyxl, Pillow (+ pillow-
             + LibreOffice (Office→PDF), Ghostscript (stronger compression, PDF/A), Tesseract (OCR)
             server.py + build_desktop.py freeze it into a standalone engine for the desktop app
 desktop/    Electron shell: starts the bundled engine on a private local port, native Save dialog,
-            "Open with PDFKit" file association, single instance, File › Open (Ctrl+O)
-mobile/     Capacitor project (android/, ios/): saves results to Documents/PDFKit + share sheet
+            "Open with Docsmith" file association, single instance, File › Open (Ctrl+O)
+mobile/     Capacitor project (android/, ios/): saves results to Documents/Docsmith + share sheet
 Dockerfile  Web app image: builds the frontend and serves it from the API on port 8000
 .github/workflows/build.yml   CI that builds every version (see "Building all apps")
 ```
@@ -94,7 +94,7 @@ npm start                 # development: uses backend/.venv Python and frontend/
 npm run dist              # builds frontend + frozen engine (PyInstaller) + installer for the current OS
 ```
 
-Output goes to `desktop/release/`: `PDFKit-Setup-x.y.z.exe` on Windows, a `.dmg` on macOS, and `.AppImage` + `.deb` on Linux.
+Output goes to `desktop/release/`: `Docsmith-Setup-x.y.z.exe` on Windows, a `.dmg` on macOS, and `.AppImage` + `.deb` on Linux.
 Each OS builds its own installer, so build on that OS or use CI. The engine is frozen with no Python required.
 Office→PDF, OCR and PDF/A light up automatically if the user has LibreOffice, Tesseract or Ghostscript installed.
 **Sign your installers** (see `CSC_LINK` in the workflow). Unsigned Windows apps trigger SmartScreen warnings,
@@ -104,13 +104,13 @@ and PCs with Smart App Control turned on block them outright. Unsigned macOS app
 
 Offline on the phone (no server, nothing uploaded): read, fill forms, edit, sign, organize, merge, split, remove/extract
 pages, rotate, crop, images to PDF, page numbers, header & footer, watermark, metadata, PDF to text and PDF to images.
-Conversions (Word/Excel/PowerPoint), compression, OCR, protect/unlock and redact use your **hosted PDFKit server**.
-Users can open PDFs from other apps ("Open with PDFKit" / "Share → PDFKit" on Android, "Open in PDFKit" on iOS).
+Conversions (Word/Excel/PowerPoint), compression, OCR, protect/unlock and redact use your **hosted Docsmith server**.
+Users can open PDFs from other apps ("Open with Docsmith" / "Share → Docsmith" on Android, "Open in Docsmith" on iOS).
 
 ```bash
 cd mobile
 npm install
-PDFKIT_SERVER=https://pdf.yourdomain.com npm run sync   # build the UI with your server as default, copy into android/ & ios/
+DOCSMITH_SERVER=https://pdf.yourdomain.com npm run sync   # build the UI with your server as default, copy into android/ & ios/
 npm run android      # opens Android Studio → Run, or Build › Generate Signed App Bundle for Google Play
 npm run ios          # macOS only: opens Xcode → set your Team, Run / Archive for the App Store
 npm run icons        # regenerate icons/splash from mobile/assets/
@@ -124,7 +124,7 @@ for iOS. Users can change the server in **Settings** (gear icon). The server alr
 
 Push the repo to GitHub, and `.github/workflows/build.yml` will run the tests and then build:
 the Docker image, the Windows/macOS/Linux installers, an Android APK, and an iOS simulator build (a compile check).
-Download the results from the run's **Artifacts**. Set the repository variable `PDFKIT_SERVER` to bake your server address
+Download the results from the run's **Artifacts**. Set the repository variable `DOCSMITH_SERVER` to bake your server address
 into the mobile apps, and the secrets `CSC_LINK` / `CSC_KEY_PASSWORD` to sign the desktop installers.
 
 ## Accounts, plans & payments (freemium)
@@ -137,7 +137,7 @@ into the mobile apps, and the secrets `CSC_LINK` / `CSC_KEY_PASSWORD` to sign th
 
 - Only **server** tasks count. Tools that run on the device (read, edit, sign, organize, and the offline tools in the mobile apps) are always free and unlimited.
 - Accounts: email + password (scrypt-hashed), password reset by email, change password, delete account (also cancels the subscription).
-  Data is stored in SQLite at `DATABASE_PATH` (`/data/pdfkit.db` in Docker; the compose file keeps it in the `pdfkit-data` volume — **back it up**).
+  Data is stored in SQLite at `DATABASE_PATH` (`/data/docsmith.db` in Docker; the compose file keeps it in the `docsmith-data` volume — **back it up**).
 - Password-reset emails need `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` and `SMTP_FROM`. Without SMTP, the reset link is only written to the server log.
 - **The desktop app** has no plans or limits (`QUOTAS_ENABLED=false`), because it runs on the user's own computer.
 - **The mobile apps** let users log in (Pro applies there too), but they never show prices or upgrade buttons. Apple and Google require
@@ -145,7 +145,7 @@ into the mobile apps, and the secrets `CSC_LINK` / `CSC_KEY_PASSWORD` to sign th
 
 ### Setting up Stripe
 
-1. In the Stripe dashboard, create a product "PDFKit Pro" with a monthly price (and optionally a yearly one). Copy the `price_…` IDs.
+1. In the Stripe dashboard, create a product "Docsmith Pro" with a monthly price (and optionally a yearly one). Copy the `price_…` IDs.
 2. Under Developers › Webhooks, add the endpoint `https://<your-domain>/api/billing/webhook` with the events
    `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated` and `customer.subscription.deleted`.
    Copy its signing secret (`whsec_…`).

@@ -11,7 +11,7 @@ FROM python:3.13-slim-bookworm
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     STATIC_DIR=/app/static \
-    DATABASE_PATH=/data/pdfkit.db \
+    DATABASE_PATH=/data/docsmith.db \
     TESSDATA_PREFIX=/usr/share/tesseract-ocr/5/tessdata \
     HOME=/tmp
 

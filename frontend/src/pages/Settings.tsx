@@ -39,10 +39,10 @@ export default function Settings() {
 
       {needsServerSetting() && (
         <div className="panel settings-block">
-          <h3><Server size={18} /> PDFKit server</h3>
+          <h3><Server size={18} /> Docsmith server</h3>
           <p className="muted small">
             Reading, editing, signing and organizing work offline on this device. Conversions, compression and the other
-            server tools are processed by a PDFKit server — enter its address here.
+            server tools are processed by a Docsmith server — enter its address here.
           </p>
           <div className="field">
             <label htmlFor="server">Server address</label>
@@ -62,7 +62,7 @@ export default function Settings() {
       <div className="panel settings-block">
         <h3>About</h3>
         <p className="muted small">
-          App: {platformName()}{isDesktop() ? ` ${window.pdfkitDesktop!.version}` : ''}
+          App: {platformName()}{isDesktop() ? ` ${window.docsmithDesktop!.version}` : ''}
           {' · '}Server: {isDesktop() ? 'built in (your files never leave this computer)' : apiBase() || (needsServerSetting() ? 'not set' : 'this website')}
         </p>
         {features && (

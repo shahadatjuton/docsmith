@@ -1,8 +1,8 @@
 {
-  "name": "pdfkit-mobile",
+  "name": "docsmith-mobile",
   "version": "1.0.0",
   "private": true,
-  "description": "PDFKit for Android and iOS (Capacitor shell around the web frontend).",
+  "description": "Docsmith for Android and iOS (Capacitor shell around the web frontend).",
   "scripts": {
     "build:web": "node scripts/build-web.mjs",
     "sync": "npm run build:web && cap sync",

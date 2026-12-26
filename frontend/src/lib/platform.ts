@@ -1,7 +1,7 @@
 /**
  * Runtime platform layer: the same frontend runs as
  *  - web app      (served by the API server),
- *  - desktop app  (Electron; served by a bundled local API server, exposes window.pdfkitDesktop),
+ *  - desktop app  (Electron; served by a bundled local API server, exposes window.docsmithDesktop),
  *  - mobile app   (Capacitor; files live in the app, server tools call a remote API).
  */
 
@@ -22,15 +22,15 @@ export interface DesktopBridge {
 }
 
 declare global {
-  interface Window { Capacitor?: CapacitorGlobal; pdfkitDesktop?: DesktopBridge }
+  interface Window { Capacitor?: CapacitorGlobal; docsmithDesktop?: DesktopBridge }
 }
 
 export const isNative = () => Boolean(window.Capacitor?.isNativePlatform?.());
-export const isDesktop = () => Boolean(window.pdfkitDesktop);
+export const isDesktop = () => Boolean(window.docsmithDesktop);
 export const platformName = () => (isDesktop() ? 'desktop' : isNative() ? window.Capacitor!.getPlatform!() : 'web');
 
 // ------------------------------------------------------------------ server URL
-const SERVER_KEY = 'pdfkit.server';
+const SERVER_KEY = 'docsmith.server';
 const BUILD_SERVER = ((import.meta.env.VITE_API_URL as string | undefined) ?? '').replace(/\/$/, '');
 
 function readStored() {
@@ -82,7 +82,7 @@ function browserDownload(blob: Blob, filename: string) {
  */
 export async function saveFile(blob: Blob, filename: string): Promise<void> {
   if (isDesktop()) {
-    await window.pdfkitDesktop!.saveFile(filename, new Uint8Array(await blob.arrayBuffer()));
+    await window.docsmithDesktop!.saveFile(filename, new Uint8Array(await blob.arrayBuffer()));
     return;
   }
   if (isNative()) {
@@ -92,7 +92,7 @@ export async function saveFile(blob: Blob, filename: string): Promise<void> {
     // Documents is visible to the user (Files app on iOS, Documents folder on Android).
     let uri: string;
     try {
-      const res = await Filesystem.writeFile({ path: `PDFKit/${filename}`, data, directory: 'DOCUMENTS', recursive: true });
+      const res = await Filesystem.writeFile({ path: `Docsmith/${filename}`, data, directory: 'DOCUMENTS', recursive: true });
       uri = res.uri;
     } catch {
       const res = await Filesystem.writeFile({ path: filename, data, directory: 'CACHE', recursive: true });
@@ -127,7 +127,7 @@ async function readNativeFile(url: string): Promise<File | null> {
 }
 
 /**
- * Mobile: call `onFile` when the app is opened with a PDF ("Open with PDFKit", "Share → PDFKit", Files app).
+ * Mobile: call `onFile` when the app is opened with a PDF ("Open with Docsmith", "Share → Docsmith", Files app).
  * Covers both a cold start (launch URL) and the app already running (appUrlOpen).
  */
 export function listenForOpenedFiles(onFile: (f: File) => void, onError: (msg: string) => void) {

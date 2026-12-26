@@ -1,10 +1,15 @@
 {
-  "name": "pdfkit-desktop",
-  "productName": "PDFKit",
+  "name": "docsmith-desktop",
+  "productName": "Docsmith",
   "version": "1.0.0",
   "description": "All-in-one PDF tools: read, edit, sign, merge, compress and convert PDFs — works offline.",
-  "author": "PDFKit",
+  "author": "Docsmith",
   "license": "AGPL-3.0-or-later",
+  "homepage": "https://github.com/shahadatjuton/docsmith",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/shahadatjuton/docsmith.git"
+  },
   "main": "main.js",
   "private": true,
   "scripts": {
@@ -19,9 +24,9 @@
     "electron-builder": "25.1.8"
   },
   "build": {
-    "appId": "app.pdfkit.desktop",
-    "productName": "PDFKit",
-    "copyright": "PDFKit",
+    "appId": "app.docsmith.desktop",
+    "productName": "Docsmith",
+    "copyright": "Docsmith",
     "directories": {
       "output": "release",
       "buildResources": "build"
@@ -34,7 +39,7 @@
     ],
     "extraResources": [
       {
-        "from": "../backend/dist/pdfkit-server",
+        "from": "../backend/dist/docsmith-server",
         "to": "server"
       },
       {
@@ -62,7 +67,7 @@
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "artifactName": "PDFKit-Setup-${version}.${ext}"
+      "artifactName": "Docsmith-Setup-${version}.${ext}"
     },
     "mac": {
       "target": [
@@ -78,7 +83,13 @@
       ],
       "category": "Office",
       "icon": "build/icon.png",
-      "maintainer": "PDFKit"
+      "maintainer": "Docsmith"
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "shahadatjuton",
+      "repo": "docsmith",
+      "releaseType": "release"
     }
   },
   "dependencies": {

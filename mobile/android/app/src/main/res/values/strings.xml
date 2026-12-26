@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">PDFKit</string>
-    <string name="title_activity_main">PDFKit</string>
-    <string name="package_name">app.pdfkit.mobile</string>
-    <string name="custom_url_scheme">app.pdfkit.mobile</string>
+    <string name="app_name">Docsmith</string>
+    <string name="title_activity_main">Docsmith</string>
+    <string name="package_name">app.docsmith.mobile</string>
+    <string name="custom_url_scheme">app.docsmith.mobile</string>
 </resources>

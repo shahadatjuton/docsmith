@@ -5,7 +5,7 @@ export interface ImageAsset { src: string; mime: 'image/png' | 'image/jpeg'; w: 
 
 const FONTS = ['Dancing Script', 'Great Vibes', 'Caveat'];
 const INKS = ['#111827', '#1d4ed8', '#b91c1c'];
-const STORE = 'pdfkit.signatures';
+const STORE = 'docsmith.signatures';
 
 function loadSaved(): ImageAsset[] {
   try { return JSON.parse(localStorage.getItem(STORE) || '[]'); } catch { return []; }

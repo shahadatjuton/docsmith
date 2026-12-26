@@ -110,7 +110,7 @@ export function isComplex(text: string) {
   return splitRuns(text).some((r) => r.script !== 'latin');
 }
 
-const CANVAS_FONT = '"PDFKit Script", Helvetica, Arial, sans-serif';
+const CANVAS_FONT = '"Docsmith Script", Helvetica, Arial, sans-serif';
 const RASTER_SCALE = 5; // pixels per PDF point (~360 dpi): sharp on screen and in print
 
 export interface RasterLine { png: Uint8Array; width: number; height: number; ascent: number }

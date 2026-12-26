@@ -4,7 +4,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-os.environ["DATABASE_PATH"] = str(Path(tempfile.mkdtemp(prefix="pdfkit_test_")) / "test.db")
+os.environ["DATABASE_PATH"] = str(Path(tempfile.mkdtemp(prefix="docsmith_test_")) / "test.db")
 os.environ.setdefault("RATE_LIMIT_PER_MIN", "0")
 os.environ.setdefault("ANON_DAILY_TASKS", "100000")   # the tool tests make many anonymous calls
 os.environ.setdefault("ANON_MAX_MB", "100")

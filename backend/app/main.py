@@ -64,7 +64,7 @@ if CORS_ORIGINS:
         allow_origins=CORS_ORIGINS,
         allow_methods=["GET", "POST"],
         allow_headers=["*"],
-        expose_headers=["Content-Disposition", "X-Original-Size", "X-PDFKit-Warning"],
+        expose_headers=["Content-Disposition", "X-Original-Size", "X-Docsmith-Warning"],
     )
 
 
@@ -215,9 +215,9 @@ async def run_tool(name: str, request: Request):
             headers={
                 "Content-Disposition": f"attachment; filename*=UTF-8''{quote(filename)}",
                 "X-Original-Size": str(total),
-                "Access-Control-Expose-Headers": "Content-Disposition, X-Original-Size, X-PDFKit-Warning",
+                "Access-Control-Expose-Headers": "Content-Disposition, X-Original-Size, X-Docsmith-Warning",
                 "Cache-Control": "no-store",
-                **({"X-PDFKit-Warning": quote(opts["__warning"])} if opts.get("__warning") else {}),
+                **({"X-Docsmith-Warning": quote(opts["__warning"])} if opts.get("__warning") else {}),
             },
         )
     except ToolError as exc:

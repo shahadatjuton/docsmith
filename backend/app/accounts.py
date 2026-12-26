@@ -332,8 +332,8 @@ def forgot(body: EmailBody, request: Request):
             c.execute("INSERT INTO password_resets (token_hash, user_id, expires_at) VALUES (?, ?, ?)",
                       (_token_hash(token), row["id"], time.time() + 3600))
             base = PUBLIC_URL or str(request.base_url).rstrip("/")
-            send_email(email, "Reset your PDFKit password",
-                       f"Someone (hopefully you) asked to reset your PDFKit password.\n\n"
+            send_email(email, "Reset your Docsmith password",
+                       f"Someone (hopefully you) asked to reset your Docsmith password.\n\n"
                        f"Open this link within 1 hour to choose a new password:\n{base}/reset-password?token={token}\n\n"
                        f"If you didn't ask for this, you can ignore this email.")
     # Same answer whether or not the account exists (don't reveal registered emails).

@@ -1,4 +1,4 @@
-package app.pdfkit.mobile;
+package app.docsmith.mobile;
 
 import android.content.Intent;
 import android.net.Uri;
@@ -21,8 +21,8 @@ public class MainActivity extends BridgeActivity {
     }
 
     /**
-     * "Share → PDFKit" delivers the file in EXTRA_STREAM. Turn it into a VIEW intent with the file as data,
-     * so the web app receives it through the same appUrlOpen event as "Open with PDFKit".
+     * "Share → Docsmith" delivers the file in EXTRA_STREAM. Turn it into a VIEW intent with the file as data,
+     * so the web app receives it through the same appUrlOpen event as "Open with Docsmith".
      */
     private void normalizeShareIntent(Intent intent) {
         if (intent == null || !Intent.ACTION_SEND.equals(intent.getAction())) return;

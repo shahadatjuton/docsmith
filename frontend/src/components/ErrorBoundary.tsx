@@ -2,7 +2,7 @@ import { Component, type ReactNode } from 'react';
 import { apiBase } from '../lib/platform';
 
 let reported = 0;
-/** Send crash details to the PDFKit server log (at most 5 per page load; never file contents). */
+/** Send crash details to the Docsmith server log (at most 5 per page load; never file contents). */
 export function reportError(error: unknown, where = '') {
   if (reported++ >= 5) return;
   const e = error as Error;

@@ -44,8 +44,8 @@ export default function Viewer() {
     if (!file) return;
     setError('');
     file.arrayBuffer().then((b) => setBytes(new Uint8Array(b)));
-    document.title = `${file.name} — PDFKit`;
-    return () => { document.title = 'PDFKit — All-in-one PDF tools'; };
+    document.title = `${file.name} — Docsmith`;
+    return () => { document.title = 'Docsmith — All-in-one PDF tools'; };
   }, [file]);
 
   // Open with pdf.js.

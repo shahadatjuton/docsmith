@@ -3,7 +3,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 const info = ipcRenderer.sendSync('app-info');
 
-contextBridge.exposeInMainWorld('pdfkitDesktop', {
+contextBridge.exposeInMainWorld('docsmithDesktop', {
   platform: info.platform,
   version: info.version,
   takeOpenedFile: () => ipcRenderer.invoke('take-opened-file'),

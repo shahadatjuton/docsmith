@@ -5,7 +5,7 @@ import react from '@vitejs/plugin-react';
 /** Write dist/routes.txt (all public pages) — the server turns it into /sitemap.xml. */
 function sitemapRoutes(): Plugin {
   return {
-    name: 'pdfkit-sitemap-routes',
+    name: 'docsmith-sitemap-routes',
     generateBundle() {
       const src = readFileSync(new URL('./src/tools.ts', import.meta.url), 'utf8');
       const ids = [...src.matchAll(/\bid: '([\w-]+)'|officeTool\('([\w-]+)'/g)].map((m) => m[1] ?? m[2]);

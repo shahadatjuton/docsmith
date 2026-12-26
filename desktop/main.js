@@ -1,4 +1,4 @@
-// PDFKit desktop app: starts the bundled PDF server on a private local port and shows the UI in a window.
+// Docsmith desktop app: starts the bundled PDF server on a private local port and shows the UI in a window.
 const { app, BrowserWindow, Menu, dialog, ipcMain, shell } = require('electron');
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
@@ -56,7 +56,7 @@ function freePort() {
 }
 
 function serverCommand() {
-  const exe = process.platform === 'win32' ? 'pdfkit-server.exe' : 'pdfkit-server';
+  const exe = process.platform === 'win32' ? 'docsmith-server.exe' : 'docsmith-server';
   if (!isDev) {
     return { cmd: path.join(process.resourcesPath, 'server', exe), args: [], staticDir: path.join(process.resourcesPath, 'web') };
   }
@@ -93,7 +93,7 @@ async function startServer() {
       ...process.env,
       RATE_LIMIT_PER_MIN: '0',   // single local user
       QUOTAS_ENABLED: 'false',   // no plans/limits: everything runs on the user's own computer
-      DATABASE_PATH: path.join(app.getPath('userData'), 'pdfkit.db'),
+      DATABASE_PATH: path.join(app.getPath('userData'), 'docsmith.db'),
       MAX_UPLOAD_MB: '2048',
       MAX_HEAVY_JOBS: '2',
       CORS_ORIGINS: '',          // only the app's own window talks to it
@@ -121,7 +121,7 @@ function createWindow() {
     height: 860,
     minWidth: 720,
     minHeight: 500,
-    title: 'PDFKit',
+    title: 'Docsmith',
     backgroundColor: '#12141a',
     show: false,
     icon: path.join(__dirname, 'build', 'icon.png'),
@@ -158,7 +158,7 @@ async function boot() {
   } catch (err) {
     const choice = await dialog.showMessageBox(win, {
       type: 'error',
-      title: 'PDFKit could not start',
+      title: 'Docsmith could not start',
       message: err.message,
       detail: serverLog.slice(-1500) || 'No details were logged.',
       buttons: ['Quit', 'Retry'],
@@ -249,8 +249,8 @@ function setupAutoUpdate() {
     const { response } = await dialog.showMessageBox(win, {
       type: 'info',
       title: 'Update ready',
-      message: `PDFKit ${info.version} has been downloaded.`,
-      detail: 'Restart now to install it, or it will be installed the next time you close PDFKit.',
+      message: `Docsmith ${info.version} has been downloaded.`,
+      detail: 'Restart now to install it, or it will be installed the next time you close Docsmith.',
       buttons: ['Restart now', 'Later'],
       defaultId: 0,
     });

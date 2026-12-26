@@ -8,7 +8,7 @@ import {
 import { getCapabilities, type Capabilities } from '../lib/api';
 
 function useTitle(t: string) {
-  useEffect(() => { document.title = `${t} — PDFKit`; return () => { document.title = 'PDFKit — All-in-one PDF tools'; }; }, [t]);
+  useEffect(() => { document.title = `${t} — Docsmith`; return () => { document.title = 'Docsmith — All-in-one PDF tools'; }; }, [t]);
 }
 
 function useCaps() {

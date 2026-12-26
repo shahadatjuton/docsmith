@@ -47,11 +47,11 @@ function ToolRunner({ tool }: { tool: ToolDef }) {
   useEffect(() => { getCapabilities().then(setCaps); }, []);
   useEffect(() => () => abort.current?.abort(), []);
   useEffect(() => {
-    document.title = `${tool.title} — Free online PDF tool | PDFKit`;
+    document.title = `${tool.title} — Free online PDF tool | Docsmith`;
     const meta = document.querySelector('meta[name="description"]');
     const previous = meta?.getAttribute('content') ?? '';
     meta?.setAttribute('content', `${tool.description} Free, no sign-up, files deleted after processing.`);
-    return () => { document.title = 'PDFKit — All-in-one PDF tools'; meta?.setAttribute('content', previous); };
+    return () => { document.title = 'Docsmith — All-in-one PDF tools'; meta?.setAttribute('content', previous); };
   }, [tool.title, tool.description]);
 
   const addFiles = (more: File[]) => setFiles((cur) => (tool.multiple ? [...cur, ...more] : more.slice(0, 1)));
@@ -159,7 +159,7 @@ function ToolRunner({ tool }: { tool: ToolDef }) {
       {off && (
         <div className="alert"><AlertCircle size={18} />
           {off.startsWith('Needs a server')
-            ? <span>This tool runs on a PDFKit server. <Link to="/settings">Set your server address in Settings</Link>.</span>
+            ? <span>This tool runs on a Docsmith server. <Link to="/settings">Set your server address in Settings</Link>.</span>
             : <span>This tool needs {tool.needs === 'office' ? 'LibreOffice' : tool.needs === 'ocr' ? 'Tesseract OCR' : 'Ghostscript'} on the server, which isn’t installed.</span>}
         </div>
       )}

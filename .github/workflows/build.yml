@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -t pdfkit:ci .
+      - run: docker build -t docsmith:ci .
 
   desktop:
     needs: test
@@ -55,9 +55,11 @@ jobs:
         shell: bash
         working-directory: desktop
         run: |
+          # Without signing secrets the vars are empty strings, which electron-builder reads as a file path.
+          if [[ -z "$CSC_LINK" ]]; then unset CSC_LINK CSC_KEY_PASSWORD; fi
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             npm version "${GITHUB_REF_NAME#v}" --no-git-tag-version --allow-same-version
-            npx electron-builder --publish always -c.publish.provider=github
+            npx electron-builder --publish always
           else
             npx electron-builder --publish never
           fi
@@ -94,8 +96,8 @@ jobs:
         run: npm run sync
         working-directory: mobile
         env:
-          # Set a repository variable PDFKIT_SERVER=https://your-server to bake in the default server.
-          PDFKIT_SERVER: ${{ vars.PDFKIT_SERVER }}
+          # Set a repository variable DOCSMITH_SERVER=https://your-server to bake in the default server.
+          DOCSMITH_SERVER: ${{ vars.DOCSMITH_SERVER }}
       - name: Build APK
         run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon
         working-directory: mobile/android
@@ -117,7 +119,7 @@ jobs:
         working-directory: mobile
       - run: npm run sync
         working-directory: mobile
-        env: { PDFKIT_SERVER: '${{ vars.PDFKIT_SERVER }}' }
+        env: { DOCSMITH_SERVER: '${{ vars.DOCSMITH_SERVER }}' }
       - name: Compile for the iOS simulator (unsigned — App Store builds need your Apple certificate)
         working-directory: mobile/ios/App
         run: |

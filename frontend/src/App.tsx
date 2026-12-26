@@ -23,7 +23,7 @@ const Pricing = lazy(() => AccountPages.then((m) => ({ default: m.Pricing })));
 
 function Logo() {
   return (
-    <Link to="/" className="logo" aria-label="PDFKit home">
+    <Link to="/" className="logo" aria-label="Docsmith home">
       <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden><rect width="32" height="32" rx="7" fill="var(--brand)" /><path d="M10 7h9l5 5v13H10z" fill="#fff" /><path d="M19 7v5h5" fill="#f6b4b2" /><rect x="13" y="16" width="8" height="2" rx="1" fill="var(--brand)" /><rect x="13" y="20" width="6" height="2" rx="1" fill="var(--brand)" /></svg>
       <span>PDF<b>Kit</b></span>
     </Link>
@@ -39,9 +39,9 @@ export default function App() {
   // Braces matter: newer browsers return a Promise from scrollTo, which React would treat as a cleanup.
   useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
 
-  // Desktop: open PDFs passed by the OS ("Open with PDFKit", double-click, drag onto the app icon).
+  // Desktop: open PDFs passed by the OS ("Open with Docsmith", double-click, drag onto the app icon).
   useEffect(() => {
-    const bridge = window.pdfkitDesktop;
+    const bridge = window.docsmithDesktop;
     if (!bridge) return;
     const open = (f: { name: string; data: Uint8Array }) => {
       setHandoff([new File([f.data], f.name, { type: 'application/pdf' })]);
@@ -51,7 +51,7 @@ export default function App() {
     bridge.onOpenFile(open);
   }, [navigate]);
 
-  // Mobile: PDFs opened from other apps ("Open with PDFKit" / "Share → PDFKit").
+  // Mobile: PDFs opened from other apps ("Open with Docsmith" / "Share → Docsmith").
   useEffect(() => {
     listenForOpenedFiles(
       (file) => { setHandoff([file]); navigate('/view', { state: { opened: Date.now() } }); },
@@ -62,7 +62,7 @@ export default function App() {
   const footer = isDesktop()
     ? 'Everything is processed on this computer — your files never leave it.'
     : isNative()
-      ? 'Reading, editing, signing and organizing happen on this device. Server tools send the file to your PDFKit server, which deletes it right after processing.'
+      ? 'Reading, editing, signing and organizing happen on this device. Server tools send the file to your Docsmith server, which deletes it right after processing.'
       : 'Your files are processed securely and deleted from the server right after processing. Reading, editing, signing and organizing happen entirely in your browser.';
 
   return (

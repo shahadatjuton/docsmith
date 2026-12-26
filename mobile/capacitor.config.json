@@ -1,6 +1,6 @@
 {
-  "appId": "app.pdfkit.mobile",
-  "appName": "PDFKit",
+  "appId": "app.docsmith.mobile",
+  "appName": "Docsmith",
   "webDir": "www",
   "server": { "androidScheme": "https" },
   "android": { "allowMixedContent": false },
