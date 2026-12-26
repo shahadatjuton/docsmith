@@ -80,8 +80,12 @@ jobs:
           if-no-files-found: error
 
   android:
-    needs: test
+    # On v* tags this waits for the desktop jobs, which create the GitHub Release the APK is added to.
+    needs: [test, desktop]
+    if: ${{ !cancelled() && needs.test.result == 'success' }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: write   # attach the APK to the GitHub Release
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -98,13 +102,38 @@ jobs:
         env:
           # Set a repository variable DOCSMITH_SERVER=https://your-server to bake in the default server.
           DOCSMITH_SERVER: ${{ vars.DOCSMITH_SERVER }}
-      - name: Build APK
-        run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+      - name: Build signed APK and AAB (debug APK if the signing secrets are missing)
         working-directory: mobile/android
+        shell: bash
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          chmod +x gradlew
+          VERSION=1.0.0
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then VERSION="${GITHUB_REF_NAME#v}"; fi
+          mkdir -p ../dist
+          if [[ -n "$KEYSTORE_B64" ]]; then
+            export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/release.p12"
+            echo "$KEYSTORE_B64" | base64 -d > "$ANDROID_KEYSTORE_PATH"
+            ./gradlew assembleRelease bundleRelease -PappVersion="$VERSION" --no-daemon
+            cp app/build/outputs/apk/release/app-release.apk "../dist/Docsmith-$VERSION.apk"
+            cp app/build/outputs/bundle/release/app-release.aab "../dist/Docsmith-$VERSION.aab"
+            rm -f "$ANDROID_KEYSTORE_PATH"
+          else
+            ./gradlew assembleDebug -PappVersion="$VERSION" --no-daemon
+            cp app/build/outputs/apk/debug/app-debug.apk "../dist/Docsmith-$VERSION-debug.apk"
+          fi
       - uses: actions/upload-artifact@v4
         with:
-          name: android-apk
-          path: mobile/android/app/build/outputs/apk/debug/*.apk
+          name: android
+          path: mobile/dist/*
+      - name: Attach the APK to the GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "$GITHUB_REF_NAME" mobile/dist/*.apk --clobber -R "$GITHUB_REPOSITORY"
 
   ios:
     needs: test
