@@ -22,6 +22,11 @@ PyInstaller.__main__.run([
     "--collect-data", "docx",
     "--hidden-import", "pdf2docx",
     "--collect-all", "pillow_heif",   # HEIC/HEIF images (iPhone photos)
+    "--collect-submodules", "pyhanko",                # digital signatures (imported lazily)
+    "--collect-submodules", "pyhanko_certvalidator",
+    "--collect-data", "pyhanko",
+    "--collect-all", "uharfbuzz",                     # fonts in signature stamps
+    "--hidden-import", "cv2",                         # document scanning
     # Not used by Docsmith, but pulled in by dependencies (layout AI model, GUI, test tools):
     "--exclude-module", "onnxruntime",
     "--exclude-module", "pymupdf.layout",

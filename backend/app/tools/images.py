@@ -259,3 +259,119 @@ def image_resize(files, opts, workdir: Path) -> Path:
         out.write_bytes(encode(im, key, quality=quality, background=opts.get("background") or "#ffffff"))
         outputs.append(out)
     return single_or_zip(outputs, workdir, "resized_images.zip")
+
+
+# --------------------------------------------------------------------------- crop
+
+
+RATIOS = {"1:1": 1, "4:3": 4 / 3, "3:4": 3 / 4, "16:9": 16 / 9, "9:16": 9 / 16, "3:2": 3 / 2, "2:3": 2 / 3,
+          "4:5": 4 / 5, "a4": 210 / 297, "a4-landscape": 297 / 210}
+
+
+def _trim_box(im: Image.Image, tolerance: int = 12) -> tuple[int, int, int, int] | None:
+    """Bounding box of everything that isn't the plain border colour (taken from the corners)."""
+    from PIL import ImageChops
+
+    rgb = im.convert("RGB")
+    corner = rgb.getpixel((0, 0))
+    diff = ImageChops.difference(rgb, Image.new("RGB", rgb.size, corner)).convert("L")
+    return diff.point(lambda v: 255 if v > tolerance else 0).getbbox()
+
+
+@tool("image_crop", accept=IMAGE_TOOL_INPUT, max_files=50)
+def image_crop(files, opts, workdir: Path) -> Path:
+    mode = opts.get("mode", "ratio")
+    anchor = opts.get("anchor", "center")
+    margins = [int(to_float(opts.get(k), 0, 0, 20000)) for k in ("top", "right", "bottom", "left")]
+    outputs = []
+    for f in files:
+        im = open_image(f)
+        w, h = im.size
+        if mode == "trim":
+            box = _trim_box(im)
+            if not box:
+                raise ToolError(f"'{f.name}' is a single colour, so there's nothing to keep.")
+        elif mode == "margins":
+            t, r, b, l = margins
+            if l + r >= w or t + b >= h:
+                raise ToolError(f"The margins are larger than '{f.name}' ({w}×{h} px).")
+            box = (l, t, w - r, h - b)
+        else:
+            ratio = RATIOS.get(opts.get("ratio", "1:1"))
+            if not ratio:
+                raise ToolError("Unknown aspect ratio.")
+            if w / h > ratio:  # too wide: cut the sides
+                nw, nh = round(h * ratio), h
+            else:
+                nw, nh = w, round(w / ratio)
+            x = {"left": 0, "right": w - nw}.get(anchor, (w - nw) // 2) if nw < w else 0
+            y = {"top": 0, "bottom": h - nh}.get(anchor, (h - nh) // 2) if nh < h else 0
+            box = (x, y, x + nw, y + nh)
+        cropped = im.crop(box)
+        key = _source_key(f)
+        out = _out_name(workdir, f, key, "_cropped")
+        out.write_bytes(encode(cropped, key, quality=95, source=im))
+        outputs.append(out)
+    return single_or_zip(outputs, workdir, "cropped_images.zip")
+
+
+# --------------------------------------------------------------------------- watermark
+
+
+def _font(size: int):
+    from PIL import ImageFont
+
+    path = Path(__file__).resolve().parents[1] / "fonts" / "NotoSans-Bold.ttf"
+    try:
+        return ImageFont.truetype(str(path), size)
+    except OSError:
+        return ImageFont.load_default(size)
+
+
+@tool("image_watermark", accept=IMAGE_TOOL_INPUT, max_files=50)
+def image_watermark(files, opts, workdir: Path) -> Path:
+    from PIL import ImageDraw
+
+    text = (opts.get("text") or "").strip()
+    if not text:
+        raise ToolError("Enter the watermark text.")
+    rgb = tuple(int(c * 255) for c in hex_to_rgb(opts.get("color"), (1, 1, 1)))
+    alpha = int(to_float(opts.get("opacity"), 0.35, 0.05, 1) * 255)
+    rel = to_float(opts.get("size"), 5, 1, 30) / 100  # text height as a share of the image's shorter side
+    position = opts.get("position", "bottom-right")
+    rotation = to_float(opts.get("rotation"), 0, -180, 180)
+    outputs = []
+    for f in files:
+        im = open_image(f)
+        base = im.convert("RGBA")
+        size = max(10, int(min(base.size) * rel))
+        font = _font(size)
+        l, t, r, b = font.getbbox(text)
+        tw, th = r - l, b - t
+        # draw the text once on its own transparent layer, rotate it, then place it
+        stamp = Image.new("RGBA", (tw + size, th + size), (0, 0, 0, 0))
+        ImageDraw.Draw(stamp).text((size // 2 - l, size // 2 - t), text, font=font, fill=rgb + (alpha,))
+        if rotation:
+            stamp = stamp.rotate(rotation, expand=True, resample=Image.Resampling.BICUBIC)
+        layer = Image.new("RGBA", base.size, (0, 0, 0, 0))
+        W, H = base.size
+        sw, sh = stamp.size
+        pad = int(min(W, H) * 0.03)
+        if position == "tiled":
+            step_x, step_y = int(sw * 1.5) or 1, int(sh * 1.8) or 1
+            for row, y in enumerate(range(0, H, step_y)):
+                for x in range(-(step_x // 2) * (row % 2), W, step_x):
+                    layer.paste(stamp, (x, y), stamp)  # stamps don't overlap, and paste clips at the edges
+        else:
+            v, hpos = position.split("-") if "-" in position else ("middle", "center")
+            x = {"left": pad, "right": W - sw - pad}.get(hpos, (W - sw) // 2)
+            y = {"top": pad, "bottom": H - sh - pad}.get(v, (H - sh) // 2)
+            layer.paste(stamp, (x, y), stamp)
+        result = Image.alpha_composite(base, layer)
+        key = _source_key(f)
+        if not FORMATS[key][2]:
+            result = result.convert("RGB")
+        out = _out_name(workdir, f, key, "_watermarked")
+        out.write_bytes(encode(result, key, quality=92, source=im))
+        outputs.append(out)
+    return single_or_zip(outputs, workdir, "watermarked_images.zip")

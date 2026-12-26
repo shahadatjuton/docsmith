@@ -1,0 +1,25 @@
+{
+  "name": "Docsmith — PDF & image tools",
+  "short_name": "Docsmith",
+  "description": "Merge, compress, convert, edit and sign PDFs. Convert and shrink images.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f6f7f9",
+  "theme_color": "#e8590c",
+  "categories": ["productivity", "utilities"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "file_handlers": [
+    { "action": "/view", "accept": { "application/pdf": [".pdf"] } }
+  ],
+  "shortcuts": [
+    { "name": "Merge PDF", "url": "/tool/merge" },
+    { "name": "Compress PDF", "url": "/tool/compress" },
+    { "name": "Scan to PDF", "url": "/tool/scan-to-pdf" },
+    { "name": "Convert images", "url": "/tool/image-converter" }
+  ]
+}

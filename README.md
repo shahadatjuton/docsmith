@@ -36,13 +36,15 @@ Reading, editing, signing and organizing always run on the device itself in ever
 | Category | Tools |
 |---|---|
 | **View & edit** (in the browser, nothing uploaded) | Read PDF (search, zoom, thumbnails, print), Edit PDF (text, images, white-out, highlight, rectangles, ellipses, freehand), Sign PDF (draw / type / upload, saved on the device), Organize pages (drag to reorder, rotate, delete, duplicate, blank pages, combine several PDFs) |
-| **Organize** | Merge (PDFs, images and Word/Excel/PowerPoint files; sort by name, alternate pages for duplex scans, bookmarks, blank page between), Split (ranges / every N pages / every page / by file size / by chapter bookmarks), Remove pages, Extract pages, Rotate, Remove blank pages, Pages per sheet (N-up), Compare two PDFs |
-| **Optimize** | Compress (3 levels or a target size in MB, optional grayscale, never returns a bigger file), Repair, Grayscale, Crop, Resize pages (A4, Letter, A3…) |
+| **Organize** | Merge (PDFs, images and Word/Excel/PowerPoint files; sort by name, alternate pages for duplex scans, bookmarks, blank page between), Split (ranges / every N pages / every page / by file size / by chapter bookmarks), Remove pages, Extract pages, Rotate, Remove blank pages, Pages per sheet (N-up), Booklet printing, Compare two PDFs |
+| **Optimize** | Compress (3 levels or a target size in MB, optional grayscale, never returns a bigger file), Repair, Grayscale, Crop, Resize pages (A4, Letter, A3…), Clean up scans (straighten, whiten background) |
 | **Convert from PDF** | Word (DOCX), Excel (XLSX or CSV, table detection), PowerPoint (PPTX), JPG/PNG/WebP, Extract images, Text, HTML, Markdown, PDF/A |
-| **Convert to PDF** | Word, Excel, PowerPoint, HTML (LibreOffice), Images to PDF (incl. HEIC/AVIF), eBooks (EPUB, MOBI, FB2, XPS, CBZ, SVG), OCR (searchable scanned PDFs, 12+ languages) |
-| **Edit content** | Watermark (text or image, tiled), Page numbers, Header & footer, Redact (words, emails, phones, numbers), Flatten, Edit/remove metadata, Remove annotations |
-| **Security** | Protect (AES-256 password + permissions), Unlock, Sanitize (remove JavaScript, attachments, metadata, links, comments) |
-| **Image tools** | Convert images (JPG, PNG, WebP, AVIF, HEIC, GIF, BMP, TIFF, ICO, PDF), Compress images (keeps full resolution; by quality or to a target KB size; smart PNG), Resize / rotate / flip in bulk |
+| **Convert to PDF** | Scan to PDF (photos or phone camera: finds the page, flattens and cleans it), Word, Excel, PowerPoint, HTML (LibreOffice), Images to PDF (incl. HEIC/AVIF), eBooks (EPUB, MOBI, FB2, XPS, CBZ, SVG), OCR (searchable scanned PDFs, 12+ languages) |
+| **Edit content** | Watermark (text or image, tiled), Page numbers, Header & footer, Redact (words, emails, phones, numbers), Flatten, Edit/remove metadata, Bookmarks (auto-detect headings, per page, or typed), Remove annotations |
+| **Security** | Digital signatures with a certificate (.pfx/.p12, or a generated personal one), Verify signatures, Protect (AES-256 password + permissions), Unlock, Sanitize (remove JavaScript, attachments, metadata, links, comments) |
+| **Image tools** | Convert images (JPG, PNG, WebP, AVIF, HEIC, GIF, BMP, TIFF, ICO, PDF), Compress images (keeps full resolution; by quality or to a target KB size; smart PNG), Resize / rotate / flip, Crop (aspect ratios, auto-trim, margins), Watermark, Image to text (OCR) — all in bulk |
+
+Also: **Ctrl+K** (or `/`) opens a quick tool search anywhere, and the website can be **installed as an app** (offline reading, editing, signing and organizing).
 
 ## Architecture
 
@@ -50,7 +52,8 @@ Reading, editing, signing and organizing always run on the device itself in ever
 frontend/   React + Vite + TypeScript — the shared UI for all three apps.
             pdf.js (viewer), pdf-lib (editor/sign/organize — runs on the device)
             src/lib/platform.ts adapts to web / desktop / mobile (server address, saving files)
-backend/    FastAPI. PyMuPDF, pdf2docx, python-pptx, openpyxl, Pillow (+ pillow-heif for HEIC), pymupdf4llm (Markdown)
+backend/    FastAPI. PyMuPDF, pdf2docx, python-pptx, openpyxl, Pillow (+ pillow-heif for HEIC), pymupdf4llm (Markdown),
+            OpenCV (scanning), pyHanko (digital signatures)
             + LibreOffice (Office→PDF), Ghostscript (stronger compression, PDF/A), Tesseract (OCR)
             server.py + build_desktop.py freeze it into a standalone engine for the desktop app
 desktop/    Electron shell: starts the bundled engine on a private local port, native Save dialog,

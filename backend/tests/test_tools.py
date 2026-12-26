@@ -378,3 +378,146 @@ def test_pdf_to_markdown_and_csv():
     assert "Hello page 1" in md
     csv = ok(call("pdf_to_excel", [PDF], format="csv"), ".zip")
     assert len(zipfile.ZipFile(io.BytesIO(csv)).namelist()) >= 3
+
+
+# --------------------------------------------------------------------------- scanning, signatures, bookmarks, booklet
+
+
+def make_document_photo() -> bytes:
+    """A white A4-ish page with text lines, tilted in perspective on a dark table, like a phone photo."""
+    import cv2
+    import numpy as np
+
+    page = np.full((1188, 840, 3), 235, np.uint8)
+    for i in range(22):
+        cv2.rectangle(page, (80, 120 + i * 45), (80 + 520 + (i % 4) * 40, 132 + i * 45), (40, 40, 40), -1)
+    photo = np.full((1600, 1200, 3), (60, 45, 35), np.uint8)
+    src = np.float32([[0, 0], [839, 0], [839, 1187], [0, 1187]])
+    dst = np.float32([[230, 160], [960, 230], [1010, 1400], [170, 1350]])
+    warped = cv2.warpPerspective(page, cv2.getPerspectiveTransform(src, dst), (1200, 1600),
+                                 dst=photo, borderMode=cv2.BORDER_TRANSPARENT)
+    ok, buf = cv2.imencode(".jpg", warped)
+    return buf.tobytes()
+
+
+def test_scan_to_pdf_finds_and_flattens_the_page():
+    photo = ("receipt.jpg", make_document_photo(), "image/jpeg")
+    data = ok(call("scan_to_pdf", [photo], page_size="fit", deskew="false"), ".pdf")
+    doc = pymupdf.open("pdf", data)
+    w, h = doc[0].rect.width, doc[0].rect.height
+    assert 1.3 < h / w < 1.6, (w, h)          # page aspect (~1.41), not the photo's 1.33 with the table around it
+    img = doc.extract_image(doc[0].get_images()[0][0])
+    corner = Image.open(io.BytesIO(img["image"])).convert("L").getpixel((5, 5))
+    assert corner > 200                        # dark table cropped away, paper whitened
+    for mode in ("bw", "gray", "original"):
+        ok(call("scan_to_pdf", [photo, photo], filter=mode), ".pdf")
+
+
+def test_clean_scan_straightens_and_whitens():
+    import cv2
+    import numpy as np
+
+    page = np.full((1100, 850), 205, np.uint8)  # greyish paper
+    for i in range(20):
+        cv2.rectangle(page, (80, 100 + i * 45), (700, 112 + i * 45), 30, -1)
+    m = cv2.getRotationMatrix2D((425, 550), 4, 1.0)
+    page = cv2.warpAffine(page, m, (850, 1100), borderValue=205)
+    ok_, png = cv2.imencode(".png", page)
+    doc = pymupdf.open()
+    p = doc.new_page(width=612, height=792)
+    p.insert_image(p.rect, stream=png.tobytes())
+    data = ok(call("clean_scan", [("scan.pdf", doc.tobytes(), "application/pdf")]), ".pdf")
+    out = pymupdf.open("pdf", data)
+    pix = out[0].get_pixmap(dpi=40, colorspace=pymupdf.csGRAY)
+    assert pix.pixel(3, 3)[0] > 240            # background now white
+
+    from app.tools.scan import deskew
+    _, angle = deskew(np.asarray(Image.open(io.BytesIO(png.tobytes()))))
+    assert 3 < abs(angle) < 5
+
+
+@pytest.mark.skipif(not which("tesseract"), reason="Tesseract not installed")
+def test_image_ocr():
+    im = Image.new("RGB", (900, 200), "white")
+    from PIL import ImageDraw, ImageFont
+    ImageDraw.Draw(im).text((20, 60), "Hello Docsmith", fill="black", font=ImageFont.load_default(64))
+    buf = io.BytesIO(); im.save(buf, "PNG")
+    txt = ok(call("image_ocr", [("t.png", buf.getvalue(), "image/png")]), ".txt").decode()
+    assert "Docsmith" in txt
+
+
+def test_sign_self_signed_then_verify():
+    signed = ok(call("sign_certificate", [PDF], mode="self", name="Jane Tester", email="jane@example.com",
+                     reason="Approved", location="Dhaka"), ".pdf")
+    report = ok(call("verify_signatures", [("signed.pdf", signed, "application/pdf")]), ".pdf")
+    text = pymupdf.open("pdf", report)[0].get_text()
+    assert "Jane Tester" in text and "Integrity: OK" in text and "Reason: Approved" in text
+    # tampering after signing must be detected
+    tampered = signed.replace(b"Hello page 1", b"Hallo page 1")
+    if tampered != signed:
+        r = call("verify_signatures", [("t.pdf", tampered, "application/pdf")])
+        assert r.status_code == 400 or "FAILED" in pymupdf.open("pdf", r.content)[0].get_text()
+
+
+def test_sign_with_uploaded_certificate_and_wrong_password(tmp_path):
+    from app.tools.sign import make_self_signed
+    p12 = make_self_signed("Acme Ltd", "", "s3cret", tmp_path / "c.p12").read_bytes()
+    cert = ("acme.pfx", p12, "application/x-pkcs12")
+    signed = ok(call("sign_certificate", [PDF, cert], password="s3cret", visible="false"), ".pdf")
+    assert pymupdf.open("pdf", signed).page_count == 3
+    r = call("sign_certificate", [PDF, cert], password="wrong")
+    assert r.status_code == 400 and "password" in r.json()["detail"].lower()
+    assert call("verify_signatures", [PDF]).status_code == 400   # no signatures
+
+
+def test_bookmarks_modes():
+    doc = pymupdf.open()
+    for i, title in enumerate(["Introduction", "Methods", "Results"]):
+        page = doc.new_page()
+        page.insert_text((72, 80), title, fontsize=24)
+        page.insert_text((72, 120), "Body text " * 8, fontsize=11)
+        page.insert_text((72, 160), "Body text again " * 6, fontsize=11)
+    raw = ("report.pdf", doc.tobytes(), "application/pdf")
+    toc = pymupdf.open("pdf", ok(call("bookmarks", [raw]), ".pdf")).get_toc()
+    assert [t[1] for t in toc] == ["Introduction", "Methods", "Results"]
+    toc = pymupdf.open("pdf", ok(call("bookmarks", [raw], mode="custom", entries="Start | 1\n  Details | 2\nEnd | 3"), ".pdf")).get_toc()
+    assert toc == [[1, "Start", 1], [2, "Details", 2], [1, "End", 3]]
+    assert len(pymupdf.open("pdf", ok(call("bookmarks", [raw], mode="pages"), ".pdf")).get_toc()) == 3
+    assert call("bookmarks", [raw], mode="custom", entries="Bad line").status_code == 400
+
+
+def test_booklet_order():
+    doc = pymupdf.open()
+    for i in range(5):
+        doc.new_page().insert_text((72, 72), f"P{i + 1}", fontsize=20)
+    data = ok(call("booklet", [("b.pdf", doc.tobytes(), "application/pdf")]), ".pdf")
+    out = pymupdf.open("pdf", data)
+    assert out.page_count == 4                 # 5 pages -> 8 with blanks -> 2 sheets, 2 sides each
+    first = out[0].get_text("words")
+    left = [w[4] for w in first if w[0] < out[0].rect.width / 2]
+    right = [w[4] for w in first if w[0] >= out[0].rect.width / 2]
+    assert left == [] and right == ["P1"]      # front of sheet 1: (blank page 8, page 1)
+
+
+def test_image_crop_and_watermark():
+    data = ok(call("image_crop", [JPG_BIG], ratio="1:1"), ".jpg")
+    assert img(data).size == (800, 800)
+    framed = Image.new("RGB", (400, 300), "white"); framed.paste(Image.new("RGB", (100, 80), "red"), (150, 110))
+    buf = io.BytesIO(); framed.save(buf, "PNG")
+    data = ok(call("image_crop", [("f.png", buf.getvalue(), "image/png")], mode="trim"), ".png")
+    assert img(data).size == (100, 80)
+    data = ok(call("image_crop", [JPG_BIG], mode="margins", top="100", bottom="100", left="0", right="200"), ".jpg")
+    assert img(data).size == (1000, 600)
+    for pos in ("bottom-right", "middle-center", "tiled"):
+        data = ok(call("image_watermark", [PNG_ALPHA], text="© Docsmith", position=pos, color="#ff0000"), ".png")
+        out = img(data)
+        assert out.size == (400, 300) and out.mode == "RGBA"
+    assert call("image_watermark", [JPG_BIG], text="").status_code == 400
+
+
+def test_sign_repairs_broken_pdf_structure():
+    broken = (b"%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n"
+              b"3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF")
+    signed = ok(call("sign_certificate", [("broken.pdf", broken, "application/pdf")], mode="self", name="Jane"), ".pdf")
+    report = ok(call("verify_signatures", [("s.pdf", signed, "application/pdf")]), ".pdf")
+    assert "Integrity: OK" in pymupdf.open("pdf", report)[0].get_text()

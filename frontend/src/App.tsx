@@ -1,10 +1,11 @@
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { Crown, Settings as SettingsIcon, ShieldCheck, UserRound } from 'lucide-react';
+import { Crown, Search, Settings as SettingsIcon, ShieldCheck, UserRound } from 'lucide-react';
 import { accountsAvailable, canPurchase, useAuth } from './lib/auth';
 import { setHandoff } from './lib/handoff';
 import { isDesktop, isNative, listenForOpenedFiles, type DesktopOpenRequest } from './lib/platform';
 import ErrorBoundary from './components/ErrorBoundary';
+import CommandPalette, { paletteShortcut } from './components/CommandPalette';
 import Home from './pages/Home';
 import { Privacy, Terms } from './pages/Legal';
 import ToolPage from './pages/ToolPage';
@@ -49,6 +50,18 @@ export default function App() {
   // Remount a page when the desktop app opens new files into it while it's already showing.
   const openedKey = String((location.state as { opened?: number } | null)?.opened ?? '');
   const { user } = useAuth();
+  const [palette, setPalette] = useState(false);
+  // Ctrl/⌘+K opens the tool search from anywhere; "/" too, when not typing in a field.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target as HTMLElement)?.tagName) || (e.target as HTMLElement)?.isContentEditable;
+      if ((e.key === 'k' || e.key === 'K') && (e.ctrlKey || e.metaKey)) { e.preventDefault(); setPalette((o) => !o); }
+      else if (e.key === '/' && !typing && !e.ctrlKey && !e.metaKey) { e.preventDefault(); setPalette(true); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+  useEffect(() => { setPalette(false); }, [pathname]);
   // Braces matter: newer browsers return a Promise from scrollTo, which React would treat as a cleanup.
   useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
 
@@ -92,6 +105,9 @@ export default function App() {
           <NavLink to="/" end>All tools</NavLink>
         </nav>
         <div className="topbar__right">
+          <button className="quick-search" onClick={() => setPalette(true)} aria-label="Search tools" title={`Search tools (${paletteShortcut})`}>
+            <Search size={16} aria-hidden /><span className="hide-sm">Search tools</span><kbd className="hide-sm">{paletteShortcut}</kbd>
+          </button>
           {canPurchase() && <NavLink to="/pricing" className="hide-sm topnav-link">Pricing</NavLink>}
           {accountsAvailable() && (user
             ? <NavLink to="/account" className="account-link" title={user.email}>{user.plan === 'pro' ? <Crown size={16} /> : <UserRound size={16} />}<span className="hide-sm">Account</span></NavLink>
@@ -99,6 +115,7 @@ export default function App() {
           <NavLink to="/settings" className="settings-link" aria-label="Settings" title="Settings"><SettingsIcon size={18} /></NavLink>
         </div>
       </header>
+      <CommandPalette open={palette} onClose={() => setPalette(false)} />
       <main className="main">
         <ErrorBoundary resetKey={pathname}>
         <Suspense fallback={<div className="center-msg">Loading…</div>}>

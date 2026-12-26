@@ -4,6 +4,7 @@ import { AlertCircle, ArrowRight, CheckCircle2, Download, Loader2, RotateCcw, Wi
 import FileDrop from '../components/FileDrop';
 import FileList from '../components/FileList';
 import ToolHeader from '../components/ToolHeader';
+import CameraButton from '../components/CameraButton';
 import OptionsForm, { defaultValues, visibleOptions } from '../components/OptionsForm';
 import { acceptLabel, acceptsFile, toneOf, toolById, type ToolDef } from '../tools';
 import { getCapabilities, runTool, type Capabilities, type ToolResult } from '../lib/api';
@@ -161,8 +162,11 @@ function ToolRunner({ tool }: { tool: ToolDef }) {
         </div>
       )}
       {!files.length ? (
-        <FileDrop accept={tool.accept} multiple={tool.multiple} onFiles={addFiles}
-          hint={`${acceptLabel(tool)}${tool.minFiles ? ` · at least ${tool.minFiles} files` : ''}`} />
+        <>
+          <FileDrop accept={tool.accept} multiple={tool.multiple} onFiles={addFiles}
+            hint={`${acceptLabel(tool)}${tool.minFiles ? ` · at least ${tool.minFiles} files` : ''}`} />
+          {tool.camera && <div className="camera-row"><span className="muted">or</span><CameraButton large onFiles={addFiles} /></div>}
+        </>
       ) : (
         <div className="workspace">
           <div className="panel">
@@ -172,6 +176,7 @@ function ToolRunner({ tool }: { tool: ToolDef }) {
             </div>
             <FileList files={files} onChange={setFiles} reorder={tool.reorder} />
             {(tool.multiple || files.length === 0) && <FileDrop compact accept={tool.accept} multiple={tool.multiple} onFiles={addFiles} />}
+            {tool.camera && <div className="camera-row camera-row--compact"><CameraButton label="Photograph another page" onFiles={addFiles} /></div>}
           </div>
           <div className="panel side">
             {tool.options?.length ? <><h2 className="panel__title">Options</h2><OptionsForm options={tool.options} values={values} onChange={setValues} /></> : <p className="muted">No options needed. Just press the button.</p>}

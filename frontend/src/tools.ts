@@ -4,6 +4,7 @@ import {
   FileText, Sheet, Presentation, FileImage, FileType, Code, Archive, FileInput, ScanText, Stamp,
   ListOrdered, PanelTop, EyeOff, Layers, Info, Contrast, Lock, Unlock, PenLine, Signature, LayoutGrid,
   Image, ImageMinus, Scaling, FileDiff, Grid3x3, Eraser, ShieldCheck, BookText, FileCode2, Maximize2, MessageSquareOff,
+  ScanLine, WandSparkles, TextSelect, FileKey, FileCheck2, Bookmark, BookCopy, Droplets,
 } from 'lucide-react';
 
 export type Category = 'View & edit' | 'Organize' | 'Optimize' | 'Convert from PDF' | 'Convert to PDF' | 'Edit content' | 'Security' | 'Image tools';
@@ -47,6 +48,8 @@ export interface ToolDef {
   options?: Option[];
   defaults?: Record<string, string>; // fixed options sent to the API
   needs?: 'office' | 'ghostscript' | 'ocr';
+  /** Offer a "Take photo" button (phone camera) next to the file picker. */
+  camera?: boolean;
   actionLabel: string;
 }
 
@@ -61,6 +64,9 @@ const imageFormats = [
   { value: 'heic', label: 'HEIC' }, { value: 'gif', label: 'GIF' }, { value: 'bmp', label: 'BMP' }, { value: 'tiff', label: 'TIFF' },
   { value: 'ico', label: 'ICO (icon)' }, { value: 'pdf', label: 'PDF' },
 ];
+const OCR_LANGS = [
+        { value: 'eng', label: 'English' }, { value: 'ben', label: 'Bengali' }, { value: 'hin', label: 'Hindi' }, { value: 'ara', label: 'Arabic' },
+        { value: 'spa', label: 'Spanish' }, { value: 'fra', label: 'French' }, { value: 'deu', label: 'German' }, { value: 'eng+ben', label: 'English + Bengali' }];
 const lossyFmt = (f: unknown) => ['jpg', 'webp', 'avif', 'heic', 'pdf'].includes(String(f));
 
 const pagesOpt = (label = 'Pages', help = 'Leave empty for all pages. Example: 1-3,5,8-'): Option => ({
@@ -133,6 +139,12 @@ export const TOOLS: ToolDef[] = [
       { name: 'margin', label: 'Margin (mm)', type: 'number', default: '5', min: 0, max: 30 },
       { name: 'borders', label: 'Draw a border around each page', type: 'checkbox', default: false },
     ] },
+  { id: 'booklet', title: 'Make a booklet', description: 'Arrange pages so the printout folds into a booklet that reads in order. Print double-sided, fold, staple.', category: 'Organize', icon: BookCopy, color: '#e5322d', api: 'booklet', accept: PDF, actionLabel: 'Create booklet',
+    options: [
+      { name: 'sheet', label: 'Paper size', type: 'select', default: 'a4', options: [
+        { value: 'a4', label: 'A4 (folds to A5)' }, { value: 'letter', label: 'US Letter (folds to half letter)' }, { value: 'a3', label: 'A3 (folds to A4)' }, { value: 'double', label: 'Twice the original page' }] },
+      { name: 'fold_line', label: 'Mark the fold line', type: 'checkbox', default: false },
+    ] },
   { id: 'compare', title: 'Compare PDF', description: 'See the differences between two versions side by side: removed text in red, added text in green.', category: 'Organize', icon: FileDiff, color: '#e5322d', api: 'compare', accept: PDF, multiple: true, minFiles: 2, reorder: true, actionLabel: 'Compare',
     options: [] },
 
@@ -156,6 +168,14 @@ export const TOOLS: ToolDef[] = [
       pagesOpt(),
     ] },
 
+  { id: 'clean-scan', title: 'Clean up scans', description: 'Straighten tilted pages, even out shadows and make grey paper white in scanned PDFs.', category: 'Optimize', icon: WandSparkles, color: '#16a34a', api: 'clean_scan', accept: PDF, actionLabel: 'Clean up',
+    options: [
+      { name: 'filter', label: 'Look', type: 'select', default: 'auto', options: [
+        { value: 'auto', label: 'Clean colour (recommended)' }, { value: 'gray', label: 'Clean greyscale' }, { value: 'bw', label: 'Black & white (smallest file)' }] },
+      { name: 'deskew', label: 'Straighten tilted pages', type: 'checkbox', default: true },
+      { name: 'dpi', label: 'Quality', type: 'select', default: '200', options: [
+        { value: '150', label: 'Standard (150 DPI)' }, { value: '200', label: 'High (200 DPI)' }, { value: '300', label: 'Very high (300 DPI)' }] },
+    ] },
   { id: 'resize-pages', title: 'Resize pages', description: 'Change the page size to A4, Letter, A3 and more. Content is scaled to fit.', category: 'Optimize', icon: Maximize2, color: '#16a34a', api: 'page_size', accept: PDF, actionLabel: 'Resize pages',
     options: [
       { name: 'size', label: 'New page size', type: 'select', default: 'a4', options: [
@@ -201,6 +221,16 @@ export const TOOLS: ToolDef[] = [
   { id: 'pdf-to-markdown', title: 'PDF to Markdown', description: 'Convert a PDF into clean Markdown with headings, lists and tables — ready for notes, wikis or AI tools.', category: 'Convert from PDF', icon: FileCode2, color: '#475569', api: 'pdf_to_markdown', accept: PDF, actionLabel: 'Convert to Markdown', options: [pagesOpt()] },
 
   // ---------------------------------------------------------------- Convert to PDF
+  { id: 'scan-to-pdf', title: 'Scan to PDF', description: 'Turn photos of documents into a clean PDF. Finds the page, flattens it and removes shadows.', category: 'Convert to PDF', icon: ScanLine, color: '#b45309', api: 'scan_to_pdf', accept: IMG, multiple: true, reorder: true, camera: true, actionLabel: 'Create PDF',
+    options: [
+      { name: 'filter', label: 'Look', type: 'select', default: 'auto', options: [
+        { value: 'auto', label: 'Clean colour (recommended)' }, { value: 'gray', label: 'Clean greyscale' }, { value: 'bw', label: 'Black & white document' }, { value: 'original', label: 'Original photo colours' }] },
+      { name: 'crop', label: 'Page edges', type: 'select', default: 'auto', options: [
+        { value: 'auto', label: 'Find the page and crop automatically' }, { value: 'none', label: 'Keep the whole photo' }] },
+      { name: 'deskew', label: 'Straighten tilted text', type: 'checkbox', default: true },
+      { name: 'page_size', label: 'Page size', type: 'select', default: 'a4', options: [
+        { value: 'a4', label: 'A4' }, { value: 'letter', label: 'US Letter' }, { value: 'fit', label: 'Same as the photo' }] },
+    ] },
   officeTool('word-to-pdf', 'Word to PDF', '.doc,.docx,.odt,.rtf,.txt', '#2b579a', FileText, 'Word documents (DOC, DOCX, ODT, RTF, TXT)'),
   officeTool('excel-to-pdf', 'Excel to PDF', '.xls,.xlsx,.ods,.csv', '#217346', Sheet, 'Excel spreadsheets (XLS, XLSX, ODS, CSV)'),
   officeTool('powerpoint-to-pdf', 'PowerPoint to PDF', '.ppt,.pptx,.odp', '#d24726', Presentation, 'PowerPoint slides (PPT, PPTX, ODP)'),
@@ -283,6 +313,16 @@ export const TOOLS: ToolDef[] = [
       { name: 'keywords', label: 'Keywords', type: 'text', showIf: (v) => v.mode !== 'strip' },
     ] },
 
+  { id: 'bookmarks', title: 'Bookmarks', description: 'Add a clickable table of contents: detect headings automatically, one per page, or type your own.', category: 'Edit content', icon: Bookmark, color: '#7c3aed', api: 'bookmarks', accept: PDF, actionLabel: 'Save bookmarks',
+    options: [
+      { name: 'mode', label: 'Bookmarks', type: 'select', default: 'auto', options: [
+        { value: 'auto', label: 'Detect headings automatically' }, { value: 'pages', label: 'One bookmark per page' },
+        { value: 'custom', label: 'Type my own' }, { value: 'remove', label: 'Remove all bookmarks' }] },
+      { name: 'levels', label: 'Heading levels', type: 'select', default: '2', showIf: (v) => v.mode === 'auto', options: [
+        { value: '1', label: 'Main headings only' }, { value: '2', label: 'Headings and subheadings' }, { value: '3', label: 'Three levels' }] },
+      { name: 'entries', label: 'Your bookmarks', type: 'textarea', required: true, showIf: (v) => v.mode === 'custom',
+        placeholder: 'Introduction | 1\n  Background | 2\nResults | 5', help: 'One per line: title | page. Indent with two spaces for a sub-bookmark.' },
+    ] },
   { id: 'remove-annotations', title: 'Remove annotations', description: 'Delete comments, highlights, sticky notes and drawings from a PDF.', category: 'Edit content', icon: MessageSquareOff, color: '#7c3aed', api: 'remove_annotations', accept: PDF, multiple: true, actionLabel: 'Remove annotations',
     options: [
       { name: 'keep_links', label: 'Keep links', type: 'checkbox', default: true },
@@ -301,6 +341,21 @@ export const TOOLS: ToolDef[] = [
     ] },
   { id: 'unlock', title: 'Unlock PDF', description: 'Remove the password and restrictions from a PDF you have the password for.', category: 'Security', icon: Unlock, color: '#b45309', api: 'unlock', accept: PDF, actionLabel: 'Unlock PDF',
     options: [{ name: 'password', label: 'Current password', type: 'password', help: 'Leave empty if the PDF opens without a password but has restrictions.' }] },
+  { id: 'digital-signature', title: 'Digital signature', description: 'Sign with a certificate (.pfx / .p12) so anyone can check who signed and that nothing changed since.', category: 'Security', icon: FileKey, color: '#b45309', api: 'sign_certificate', accept: `${PDF},.pfx,.p12`, multiple: true, actionLabel: 'Sign PDF',
+    options: [
+      { name: 'mode', label: 'Certificate', type: 'select', default: 'upload', options: [
+        { value: 'upload', label: 'Use my certificate file (add it next to the PDF)' }, { value: 'self', label: 'Create a personal certificate for me' }] },
+      { name: 'password', label: 'Certificate password', type: 'password', showIf: (v) => v.mode !== 'self' },
+      { name: 'name', label: 'Your name', type: 'text', required: true, showIf: (v) => v.mode === 'self', help: 'Personal certificates prove the file wasn’t changed, but aren’t vouched for by an authority.' },
+      { name: 'email', label: 'Email (optional)', type: 'text', showIf: (v) => v.mode === 'self' },
+      { name: 'reason', label: 'Reason (optional)', type: 'text', placeholder: 'e.g. Approved' },
+      { name: 'location', label: 'Location (optional)', type: 'text' },
+      { name: 'visible', label: 'Show a signature box on the page', type: 'checkbox', default: true },
+      { name: 'position', label: 'Box position', type: 'select', default: 'bottom-right', showIf: (v) => Boolean(v.visible), options: [
+        { value: 'bottom-right', label: 'Bottom right' }, { value: 'bottom-left', label: 'Bottom left' }, { value: 'top-right', label: 'Top right' }, { value: 'top-left', label: 'Top left' }] },
+      { name: 'page', label: 'On page', type: 'text', placeholder: 'Last page', showIf: (v) => Boolean(v.visible), help: 'A page number, or leave empty for the last page.' },
+    ] },
+  { id: 'verify-signatures', title: 'Verify signatures', description: 'Check digital signatures: who signed, when, and whether the document changed afterwards.', category: 'Security', icon: FileCheck2, color: '#b45309', api: 'verify_signatures', accept: PDF, actionLabel: 'Check signatures', options: [] },
   { id: 'sanitize', title: 'Sanitize PDF', description: 'Remove hidden data before sharing: JavaScript, attachments, metadata, links and comments.', category: 'Security', icon: ShieldCheck, color: '#b45309', api: 'sanitize', accept: PDF, multiple: true, actionLabel: 'Sanitize',
     options: [
       { name: 'javascript', label: 'Remove JavaScript', type: 'checkbox', default: true },
@@ -346,6 +401,37 @@ export const TOOLS: ToolDef[] = [
         { value: 'none', label: 'No flip' }, { value: 'horizontal', label: 'Mirror (horizontal)' }, { value: 'vertical', label: 'Upside down (vertical)' }] },
       { name: 'format', label: 'Output format', type: 'select', default: 'same', options: [{ value: 'same', label: 'Keep the original format' }, ...imageFormats] },
     ] },
+  { id: 'crop-image', title: 'Crop images', description: 'Crop to a shape like square or 16:9, trim plain borders automatically, or cut exact margins.', category: 'Image tools', icon: Crop, color: '#db2777', api: 'image_crop', accept: IMG_ANY, multiple: true, actionLabel: 'Crop',
+    options: [
+      { name: 'mode', label: 'Crop', type: 'select', default: 'ratio', options: [
+        { value: 'ratio', label: 'To an aspect ratio' }, { value: 'trim', label: 'Trim plain borders automatically' }, { value: 'margins', label: 'Cut margins (pixels)' }] },
+      { name: 'ratio', label: 'Aspect ratio', type: 'select', default: '1:1', showIf: (v) => v.mode === 'ratio', options: [
+        { value: '1:1', label: 'Square (1:1) — profile photos, Instagram' }, { value: '4:5', label: 'Portrait post (4:5)' }, { value: '16:9', label: 'Widescreen (16:9)' }, { value: '9:16', label: 'Story / reel (9:16)' },
+        { value: '4:3', label: '4:3' }, { value: '3:2', label: '3:2 (photo print)' }, { value: '2:3', label: '2:3' }, { value: 'a4', label: 'A4 portrait' }, { value: 'a4-landscape', label: 'A4 landscape' }] },
+      { name: 'anchor', label: 'Keep', type: 'select', default: 'center', showIf: (v) => v.mode === 'ratio', options: [
+        { value: 'center', label: 'The centre' }, { value: 'top', label: 'The top' }, { value: 'bottom', label: 'The bottom' }, { value: 'left', label: 'The left side' }, { value: 'right', label: 'The right side' }] },
+      { name: 'top', label: 'Top (px)', type: 'number', default: '0', min: 0, showIf: (v) => v.mode === 'margins' },
+      { name: 'bottom', label: 'Bottom (px)', type: 'number', default: '0', min: 0, showIf: (v) => v.mode === 'margins' },
+      { name: 'left', label: 'Left (px)', type: 'number', default: '0', min: 0, showIf: (v) => v.mode === 'margins' },
+      { name: 'right', label: 'Right (px)', type: 'number', default: '0', min: 0, showIf: (v) => v.mode === 'margins' },
+    ] },
+  { id: 'watermark-image', title: 'Watermark images', description: 'Stamp your name, brand or © on photos — in a corner or tiled across the picture.', category: 'Image tools', icon: Droplets, color: '#db2777', api: 'image_watermark', accept: IMG_ANY, multiple: true, actionLabel: 'Add watermark',
+    options: [
+      { name: 'text', label: 'Text', type: 'text', default: '© ', required: true },
+      { name: 'position', label: 'Position', type: 'select', default: 'bottom-right', options: [
+        { value: 'bottom-right', label: 'Bottom right' }, { value: 'bottom-left', label: 'Bottom left' }, { value: 'top-right', label: 'Top right' }, { value: 'top-left', label: 'Top left' },
+        { value: 'middle-center', label: 'Centre' }, { value: 'tiled', label: 'Tiled across the image' }] },
+      { name: 'size', label: 'Text size (% of image)', type: 'range', default: '5', min: 2, max: 20 },
+      { name: 'color', label: 'Colour', type: 'color', default: '#ffffff' },
+      { name: 'opacity', label: 'Opacity', type: 'range', default: '0.5', min: 0.1, max: 1, step: 0.05 },
+      { name: 'rotation', label: 'Rotation (°)', type: 'number', default: '0', min: -180, max: 180 },
+    ] },
+  { id: 'image-to-text', title: 'Image to text', description: 'Copy the text out of photos and screenshots (OCR), or make them a searchable PDF.', category: 'Image tools', icon: TextSelect, color: '#db2777', api: 'image_ocr', accept: IMG, multiple: true, needs: 'ocr', camera: true, actionLabel: 'Get text',
+    options: [
+      { name: 'language', label: 'Language', type: 'select', default: 'eng', options: OCR_LANGS },
+      { name: 'output', label: 'Result', type: 'select', default: 'txt', options: [
+        { value: 'txt', label: 'Plain text (.txt)' }, { value: 'pdf', label: 'Searchable PDF' }] },
+    ] },
 ];
 
 export const toolById = (id: string) => TOOLS.find((t) => t.id === id);
@@ -363,7 +449,7 @@ export const CATEGORY_META: Record<Category, { color: string; blurb: string }> =
 };
 
 /** Most-used tools, shown first on the home page and when suggesting tools for dropped files. */
-export const POPULAR = ['merge', 'compress', 'pdf-to-word', 'edit', 'sign', 'jpg-to-pdf', 'image-converter', 'compress-image', 'split', 'word-to-pdf'];
+export const POPULAR = ['merge', 'compress', 'pdf-to-word', 'edit', 'sign', 'scan-to-pdf', 'jpg-to-pdf', 'image-converter', 'compress-image', 'split', 'word-to-pdf'];
 
 export const toneOf = (t: ToolDef) => CATEGORY_META[t.category].color;
 

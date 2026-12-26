@@ -288,3 +288,124 @@ def pdf_to_markdown(files, opts, workdir: Path) -> Path:
     out.write_text(md, encoding="utf-8")
     return out
 
+
+
+# --------------------------------------------------------------------------- bookmarks
+
+
+def _auto_headings(doc: pymupdf.Document, max_levels: int = 3) -> list[list]:
+    """Guess headings from font sizes: short, larger-than-body lines become bookmarks."""
+    from collections import Counter
+
+    lines = []  # (size, bold, text, page)
+    sizes: Counter = Counter()
+    for page in doc:
+        for block in page.get_text("dict").get("blocks", []):
+            for line in block.get("lines", []):
+                spans = [s for s in line.get("spans", []) if s["text"].strip()]
+                if not spans:
+                    continue
+                text = " ".join(s["text"].strip() for s in spans).strip()
+                size = round(max(s["size"] for s in spans), 1)
+                bold = all("bold" in s["font"].lower() or s["flags"] & 16 for s in spans)
+                sizes[size] += len(text)
+                lines.append((size, bold, text, page.number + 1))
+    if not sizes:
+        return []
+    body = sizes.most_common(1)[0][0]
+    heading_sizes = sorted({s for s, b, t, _ in lines if (s >= body * 1.15 or (b and s >= body)) and 2 < len(t) <= 120},
+                           reverse=True)[:max_levels]
+    level = {s: i + 1 for i, s in enumerate(heading_sizes)}
+    toc, seen = [], set()
+    for size, bold, text, pno in lines:
+        if size in level and not text.replace(".", "").isdigit():
+            key = (text.lower(), pno)
+            if key in seen:
+                continue
+            seen.add(key)
+            toc.append([level[size], text[:120], pno])
+    # levels must start at 1 and never jump by more than one
+    fixed, prev = [], 0
+    for lvl, title, pno in toc:
+        lvl = min(lvl, prev + 1)
+        fixed.append([lvl, title, pno])
+        prev = lvl
+    return fixed
+
+
+def _parse_custom_toc(text: str, page_count: int) -> list[list]:
+    """Lines like "Introduction | 1"; indent with spaces or ">" for sub-levels."""
+    toc, prev = [], 0
+    for raw in text.splitlines():
+        if not raw.strip():
+            continue
+        stripped = raw.lstrip(" \t>")
+        depth = raw[: len(raw) - len(stripped)]
+        lvl = 1 + depth.count(">") + depth.replace("\t", "  ").count("  ")
+        if "|" not in stripped:
+            raise ToolError(f'Add a page number to "{stripped.strip()}", like: Introduction | 1')
+        title, _, page = stripped.rpartition("|")
+        try:
+            pno = int(page.strip())
+        except ValueError as exc:
+            raise ToolError(f'"{page.strip()}" is not a page number.') from exc
+        if not 1 <= pno <= page_count:
+            raise ToolError(f"Page {pno} is outside the document (1-{page_count}).")
+        lvl = min(lvl, prev + 1)
+        toc.append([lvl, title.strip() or f"Page {pno}", pno])
+        prev = lvl
+    if not toc:
+        raise ToolError("Enter at least one bookmark.")
+    return toc
+
+
+@tool("bookmarks")
+def bookmarks(files, opts, workdir: Path) -> Path:
+    doc = open_pdf(files[0])
+    mode = opts.get("mode", "auto")
+    if mode == "remove":
+        toc = []
+    elif mode == "pages":
+        toc = [[1, f"Page {i + 1}", i + 1] for i in range(doc.page_count)]
+    elif mode == "custom":
+        toc = _parse_custom_toc(opts.get("entries") or "", doc.page_count)
+    else:
+        toc = _auto_headings(doc, int(to_float(opts.get("levels"), 2, 1, 3)))
+        if not toc:
+            raise ToolError("No headings were found. Try “One bookmark per page” or type your own.")
+    doc.set_toc(toc)
+    return save_pdf(doc, workdir / f"{stem(files[0])}_bookmarks.pdf")
+
+
+# --------------------------------------------------------------------------- booklet
+
+
+@tool("booklet")
+def booklet(files, opts, workdir: Path) -> Path:
+    """Two pages per sheet side, ordered so the printed stack folds into a booklet (saddle stitch)."""
+    src = open_pdf(files[0])
+    n = src.page_count
+    total = (n + 3) // 4 * 4  # pad with blank pages to a multiple of 4
+    first = src[0].rect
+    sheet_size = opts.get("sheet", "a4")
+    if sheet_size == "double":
+        sheet = pymupdf.Rect(0, 0, first.width * 2, first.height)
+    else:
+        base = PAPER.get(sheet_size, PAPER["a4"])
+        sheet = pymupdf.Rect(0, 0, max(base.width, base.height), min(base.width, base.height))  # landscape
+    out = pymupdf.open()
+    order = []
+    for i in range(total // 4):
+        order.append((total - 1 - 2 * i, 2 * i))        # front of sheet: last, first
+        order.append((2 * i + 1, total - 2 - 2 * i))    # back of sheet
+    for left, right in order:
+        page = out.new_page(width=sheet.width, height=sheet.height)
+        for idx, x0 in ((left, 0), (right, sheet.width / 2)):
+            if idx < n:
+                cell = pymupdf.Rect(x0, 0, x0 + sheet.width / 2, sheet.height)
+                page.show_pdf_page(cell, src, idx, keep_proportion=True)
+        if to_bool(opts.get("fold_line")):
+            page.draw_line((sheet.width / 2, 0), (sheet.width / 2, 12), color=(.6, .6, .6), width=.5)
+            page.draw_line((sheet.width / 2, sheet.height - 12), (sheet.width / 2, sheet.height), color=(.6, .6, .6), width=.5)
+    src.close()
+    return save_pdf(out, workdir / f"{stem(files[0])}_booklet.pdf")

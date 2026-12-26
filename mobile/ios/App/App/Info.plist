@@ -64,5 +64,7 @@
 	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Docsmith uses the camera to scan documents into PDFs.</string>
 </dict>
 </plist>

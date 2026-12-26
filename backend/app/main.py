@@ -278,5 +278,9 @@ if STATIC_DIR.is_dir():
     def spa(path: str):
         candidate = (STATIC_DIR / path).resolve()
         if path and candidate.is_file() and STATIC_DIR.resolve() in candidate.parents:
+            if candidate.name == "sw.js":  # the browser must always see the latest service worker
+                return FileResponse(candidate, media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+            if candidate.suffix == ".webmanifest":
+                return FileResponse(candidate, media_type="application/manifest+json")
             return FileResponse(candidate)
         return FileResponse(STATIC_DIR / "index.html", headers={"Cache-Control": "no-cache"})

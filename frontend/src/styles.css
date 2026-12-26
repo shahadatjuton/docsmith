@@ -179,12 +179,12 @@ input[type=checkbox] { accent-color: var(--action); width: 17px; height: 17px; f
 
 /* Tint derived from --tone. Declared on every element that sets --tone, because a custom property
    that references another is resolved where it is declared, not where it is used. */
-.tool-row, .suggest__item, .tool-head, .tool, .dir__nav a {
+.tool-row, .suggest__item, .tool-head, .tool, .dir__nav a, .palette__item {
   --tone-ink: var(--tone);
   --tone-bg: color-mix(in srgb, var(--tone) 11%, transparent);
 }
 @media (prefers-color-scheme: dark) {
-  .tool-row, .suggest__item, .tool-head, .tool, .dir__nav a {
+  .tool-row, .suggest__item, .tool-head, .tool, .dir__nav a, .palette__item {
     --tone-ink: color-mix(in srgb, var(--tone) 60%, #ffffff);
     --tone-bg: color-mix(in srgb, var(--tone) 24%, transparent);
   }
@@ -521,3 +521,31 @@ input[type=checkbox] { accent-color: var(--action); width: 17px; height: 17px; f
   .search { width: 100%; }
   .tool-row { margin: 0; }
 }
+
+/* --------------------------------------------------------------- camera (scan to PDF on phones) */
+.camera-row { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 14px; }
+.camera-row--compact { margin-top: 10px; }
+.camera-row--compact .camera-btn { width: 100%; }
+
+/* --------------------------------------------------------------- quick search (Ctrl/⌘+K) */
+.quick-search {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 34px; padding: 5px 8px 5px 10px;
+  border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface);
+  color: var(--muted); cursor: pointer; font-size: 13.5px; transition: border-color .15s, color .15s;
+}
+.quick-search:hover { color: var(--text); border-color: var(--faint); }
+kbd { font: 600 11px/1 var(--font); padding: 3px 5px; border-radius: 5px; border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--muted); }
+.palette-backdrop { position: fixed; inset: 0; z-index: 120; background: rgba(10, 12, 16, .45); display: flex; justify-content: center; align-items: flex-start; padding: 12vh 16px 16px; }
+.palette { width: min(560px, 100%); max-height: 70vh; display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); overflow: hidden; }
+.palette__search { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--border); color: var(--faint); }
+.palette__search input { border: 0; box-shadow: none !important; padding: 4px 0; font-size: 16px; min-height: 0; background: transparent; color: var(--text); }
+.palette__hint { margin: 10px 16px 2px; font-size: 12px; font-weight: 600; color: var(--faint); }
+.palette__list { list-style: none; margin: 0; padding: 6px; overflow-y: auto; }
+.palette__item { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: var(--radius); cursor: pointer; }
+.palette__item .tool-ico { width: 32px; height: 32px; border-radius: 8px; }
+.palette__item[aria-selected="true"] { background: var(--surface-2); }
+.palette__text { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.palette__text b { font-weight: 600; }
+.palette__text span { font-size: 12.5px; color: var(--muted); }
+.palette__enter { color: var(--faint); }
+.palette__empty { padding: 20px 12px; color: var(--muted); }
