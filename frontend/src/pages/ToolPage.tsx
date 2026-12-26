@@ -85,6 +85,7 @@ function ToolRunner({ tool }: { tool: ToolDef }) {
   const tooBig = !onDevice && planMb !== undefined && files.reduce((s, f) => s + f.size, 0) > planMb * 1024 * 1024;
 
   const validation = useMemo(() => {
+    if (off) return off.startsWith('Needs a server') ? off : 'This tool isn’t available here yet (see the note above).';
     if (files.length < minFiles) return `Add at least ${minFiles} files.`;
     for (const o of visibleOptions(tool.options, values)) {
       if (o.required && !String(values[o.name] ?? '').trim()) return `Please fill in “${o.label}”.`;
@@ -92,7 +93,7 @@ function ToolRunner({ tool }: { tool: ToolDef }) {
     if (tool.id === 'protect' && values.password !== values.confirm) return 'The passwords don’t match.';
     if (tooBig) return `Files are larger than the ${planMb} MB limit of your plan.`;
     return '';
-  }, [files, values, tool, minFiles, tooBig, planMb]);
+  }, [off, files, values, tool, minFiles, tooBig, planMb]);
 
   const start = async () => {
     if (validation) return;

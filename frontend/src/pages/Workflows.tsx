@@ -1,11 +1,12 @@
-import { useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { AlertCircle, ArrowDown, ArrowUp, CheckCircle2, Download, Loader2, Play, Plus, Save, Trash2, X } from 'lucide-react';
 import { zipSync } from 'fflate';
 import FileDrop from '../components/FileDrop';
 import FileList from '../components/FileList';
 import ToolHeader from '../components/ToolHeader';
 import OptionsForm, { defaultValues, visibleOptions } from '../components/OptionsForm';
-import { runTool } from '../lib/api';
+import { getCapabilities, runTool, type Capabilities } from '../lib/api';
+import { unavailable } from './Home';
 import { downloadBlob } from '../lib/format';
 import { takeHandoff } from '../lib/handoff';
 import { toneOf, toolById, type ToolDef } from '../tools';
@@ -37,6 +38,8 @@ function storeSaved(list: Recipe[]) {
   try { localStorage.setItem(STORE, JSON.stringify(list)); } catch { /* private mode: recipes just aren't remembered */ }
 }
 
+const NEEDS: Record<string, string> = { office: 'LibreOffice', ocr: 'Tesseract OCR', ghostscript: 'Ghostscript', ai: 'an Anthropic API key' };
+
 let nextKey = 1;
 const makeStep = (toolId: string, values: Values = {}): Step => ({ key: nextKey++, toolId, values: { ...defaultValues(toolById(toolId)?.options), ...values } });
 
@@ -51,6 +54,8 @@ export default function Workflows() {
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState(false);
   const [naming, setNaming] = useState<string | null>(null);
+  const [caps, setCaps] = useState<Capabilities | null>(null);
+  useEffect(() => { getCapabilities().then(setCaps); }, []);
 
   const lastIsFinal = steps.length > 0 && FINAL_ONLY.includes(steps[steps.length - 1].toolId);
   const choices = useMemo(() => [...CHAINABLE, ...FINAL_ONLY].map((id) => toolById(id)).filter((t): t is ToolDef => Boolean(t?.api)), []);
@@ -61,6 +66,8 @@ export default function Workflows() {
     if (!steps.length) list.push('Add at least one step.');
     steps.forEach((s, i) => {
       const t = toolById(s.toolId)!;
+      const off = unavailable(t, caps);
+      if (off) list.push(t.needs ? `Step ${i + 1} (${t.title}) needs ${NEEDS[t.needs]}, which isn’t set up here. Remove it or pick another step.` : `Step ${i + 1} (${t.title}): ${off}.`);
       if (FINAL_ONLY.includes(s.toolId) && i < steps.length - 1) list.push(`“${t.title}” doesn’t produce a PDF, so it must be the last step.`);
       for (const o of visibleOptions(t.options, s.values)) {
         if (o.required && !String(s.values[o.name] ?? '').trim()) list.push(`Step ${i + 1} (${t.title}): fill in “${o.label}”.`);
@@ -68,7 +75,7 @@ export default function Workflows() {
       if (s.toolId === 'protect' && s.values.password !== s.values.confirm) list.push(`Step ${i + 1} (Protect): the passwords don’t match.`);
     });
     return list;
-  }, [files, steps]);
+  }, [files, steps, caps]);
 
   const setStep = (key: number, patch: Partial<Step>) => setSteps((cur) => cur.map((s) => (s.key === key ? { ...s, ...patch } : s)));
   const move = (i: number, d: number) => setSteps((cur) => { const n = [...cur]; const [s] = n.splice(i, 1); n.splice(i + d, 0, s); return n; });
@@ -171,7 +178,8 @@ export default function Workflows() {
               <div className="wf__choices">
                 {choices.map((t) => (
                   <button key={t.id} className="suggest__item" style={{ '--tone': toneOf(t) } as CSSProperties}
-                    disabled={lastIsFinal} onClick={() => { setSteps((cur) => [...cur, makeStep(t.id)]); setAdding(false); }}>
+                    disabled={lastIsFinal || Boolean(unavailable(t, caps))} title={unavailable(t, caps) || undefined}
+                    onClick={() => { setSteps((cur) => [...cur, makeStep(t.id)]); setAdding(false); }}>
                     <span className="tool-ico"><t.icon size={16} aria-hidden /></span><span>{t.title}</span>
                   </button>
                 ))}

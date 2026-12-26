@@ -40,6 +40,14 @@ def main() -> None:
                    help="Exit when this process ends (the desktop app passes its own PID)")
     args = p.parse_args()
 
+    # Started without a console (pythonw / a hidden window): there is nowhere to print to, and the logging
+    # setup would crash on the missing stream. Send output to a log file instead.
+    if sys.stdout is None or sys.stderr is None:
+        log_dir = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
+        log = open(os.path.join(log_dir, "docsmith-server.log"), "a", encoding="utf-8", buffering=1)
+        sys.stdout = sys.stdout or log
+        sys.stderr = sys.stderr or log
+
     if args.static:
         os.environ["STATIC_DIR"] = args.static
     if args.parent_pid:

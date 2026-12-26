@@ -437,6 +437,18 @@ def test_clean_scan_straightens_and_whitens():
     assert 3 < abs(angle) < 5
 
 
+def test_clean_scan_keeps_an_already_clean_page_white_and_is_fast():
+    # A digital page that is almost all white paper used to come out completely black (and took ~15 s per page).
+    import time
+
+    start = time.time()
+    data = ok(call("clean_scan", [PDF]), ".pdf")
+    assert time.time() - start < 10
+    pix = pymupdf.open("pdf", data)[0].get_pixmap(dpi=30, colorspace=pymupdf.csGRAY)
+    white = sum(1 for b in pix.samples if b > 230) / len(pix.samples)
+    assert white > 0.6, f"only {white:.0%} of the page is white"
+
+
 @pytest.mark.skipif(not which("tesseract"), reason="Tesseract not installed")
 def test_image_ocr():
     im = Image.new("RGB", (900, 200), "white")

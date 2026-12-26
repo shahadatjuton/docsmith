@@ -77,8 +77,11 @@ def whiten(rgb: np.ndarray) -> np.ndarray:
         c = rgb[:, :, ch]
         background = cv2.medianBlur(cv2.dilate(c, np.ones((7, 7), np.uint8)), k)
         out[:, :, ch] = cv2.divide(c, background, scale=255)
-    # gentle contrast stretch so text stays dark
+    # gentle contrast stretch so text stays dark. Skip it when the page is already (almost) all white paper:
+    # then both percentiles are ~255 and stretching would turn the whole page black.
     lo, hi = np.percentile(out, (1, 99.5))
+    if hi - lo < 40:
+        return out
     return np.clip((out.astype(np.float32) - lo) * 255 / max(1, hi - lo), 0, 255).astype(np.uint8)
 
 
@@ -94,17 +97,34 @@ def deskew(img: np.ndarray) -> tuple[np.ndarray, float]:
     gray = img if img.ndim == 2 else cv2.cvtColor(img, cv2.COLOR_RGB2GRAY)
     small_scale = 1200 / max(gray.shape)
     small = cv2.resize(gray, None, fx=small_scale, fy=small_scale, interpolation=cv2.INTER_AREA) if small_scale < 1 else gray
-    ink = cv2.threshold(small, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)[1]
-    # join letters into text lines so their direction dominates
-    ink = cv2.morphologyEx(ink, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_RECT, (25, 3)))
-    lines = cv2.HoughLinesP(ink, 1, np.pi / 720, threshold=80, minLineLength=small.shape[1] // 6, maxLineGap=10)
-    if lines is None:
+    otsu = cv2.threshold(small, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)[0]
+    # On an almost blank (already white) page Otsu can pick the paper colour itself and mark the whole page as
+    # "ink", which makes the line search below very slow and meaningless. Only clearly dark pixels count as ink.
+    ink = np.where(small < min(otsu, 200), 255, 0).astype(np.uint8)
+    share = float(np.count_nonzero(ink)) / ink.size
+    if share < 0.001 or share > 0.4:
         return img, 0.0
-    angles = [np.degrees(np.arctan2(y2 - y1, x2 - x1)) for x1, y1, x2, y2 in lines.reshape(-1, 4)]  # OpenCV 4: (N,1,4), OpenCV 5: (N,4)
-    angles = [a for a in angles if abs(a) < 15]
+    # Join letters into text-line blobs, then measure each long, thin blob's angle (minimum-area rectangle).
+    # The length-weighted median of those angles is the page tilt; accurate to ~0.05 degrees and fast.
+    ink = cv2.morphologyEx(ink, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_RECT, (25, 3)))
+    contours = cv2.findContours(ink, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)[-2]
+    angles, weights = [], []
+    for c in contours:
+        _, (w, h), a = cv2.minAreaRect(c)
+        if w < h:  # OpenCV reports angles in (-90, 0]; make the long side the reference
+            w, h, a = h, w, a - 90
+        while a > 45:
+            a -= 90
+        while a < -45:
+            a += 90
+        if w >= small.shape[1] / 8 and w >= 5 * h and abs(a) < 15:
+            angles.append(a)
+            weights.append(w)
     if not angles:
         return img, 0.0
-    angle = float(np.median(angles))
+    order = np.argsort(angles)
+    cum = np.cumsum(np.asarray(weights)[order])
+    angle = float(np.asarray(angles)[order][np.searchsorted(cum, cum[-1] / 2)])
     if abs(angle) < 0.2:
         return img, 0.0
     h, w = img.shape[:2]
