@@ -1,5 +1,28 @@
 # Docsmith — all-in-one PDF tools (web, desktop, mobile)
 
+## Download
+
+| | |
+|---|---|
+| **Windows 10 / 11** | [**Download Docsmith for Windows**](https://github.com/shahadatjuton/docsmith/releases/latest) → `Docsmith-Setup-x.y.z.exe` |
+| **macOS** (Apple silicon) | [Download the .dmg](https://github.com/shahadatjuton/docsmith/releases/latest) |
+| **Linux** | [AppImage or .deb](https://github.com/shahadatjuton/docsmith/releases/latest) |
+
+**Installing on Windows**
+1. Download `Docsmith-Setup-x.y.z.exe` from the link above and open it.
+2. If Windows shows *“Windows protected your PC”*, click **More info → Run anyway**
+   (this appears because the installer isn't code-signed yet).
+3. Click through the setup wizard. No administrator rights are needed.
+4. Start Docsmith from the Start menu or the desktop shortcut.
+
+After installing you can:
+- double-click any PDF, or right-click it → **Open with → Docsmith**;
+- right-click PDFs or images → **Show more options → Docsmith** to merge, compress or convert them directly;
+- right-click the taskbar icon for quick access to popular tools and recent files.
+
+Docsmith updates itself automatically. To uninstall, go to **Settings → Apps → Installed apps → Docsmith → Uninstall**.
+
+
 One codebase, three apps:
 
 | Version | What it is | Server tools run… |

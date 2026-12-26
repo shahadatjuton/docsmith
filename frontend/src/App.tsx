@@ -3,7 +3,7 @@ import { Link, NavLink, Route, Routes, useLocation, useNavigate } from 'react-ro
 import { Crown, Settings as SettingsIcon, ShieldCheck, UserRound } from 'lucide-react';
 import { accountsAvailable, canPurchase, useAuth } from './lib/auth';
 import { setHandoff } from './lib/handoff';
-import { isDesktop, isNative, listenForOpenedFiles } from './lib/platform';
+import { isDesktop, isNative, listenForOpenedFiles, type DesktopOpenRequest } from './lib/platform';
 import ErrorBoundary from './components/ErrorBoundary';
 import Home from './pages/Home';
 import { Privacy, Terms } from './pages/Legal';
@@ -35,20 +35,23 @@ export default function App() {
   const { pathname } = location;
   const navigate = useNavigate();
   const fullscreen = /^\/(view|edit|sign|organize)/.test(pathname);
+  // Remount a page when the desktop app opens new files into it while it's already showing.
+  const openedKey = String((location.state as { opened?: number } | null)?.opened ?? '');
   const { user } = useAuth();
   // Braces matter: newer browsers return a Promise from scrollTo, which React would treat as a cleanup.
   useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
 
-  // Desktop: open PDFs passed by the OS ("Open with Docsmith", double-click, drag onto the app icon).
+  // Desktop: files passed by Windows (double-click, "Open with Docsmith", the Explorer right-click
+  // "Docsmith" menu, the taskbar jump list, or dropped onto the window) open in the right tool.
   useEffect(() => {
     const bridge = window.docsmithDesktop;
     if (!bridge) return;
-    const open = (f: { name: string; data: Uint8Array }) => {
-      setHandoff([new File([f.data], f.name, { type: 'application/pdf' })]);
-      navigate('/view', { state: { opened: Date.now() } });
+    const open = (req: DesktopOpenRequest) => {
+      setHandoff(req.files.map((f) => new File([f.data], f.name, { type: f.type })));
+      navigate(req.route, { state: { opened: Date.now() } });
     };
-    bridge.takeOpenedFile().then((f) => f && open(f));
-    bridge.onOpenFile(open);
+    bridge.takeOpenedFiles().then((req) => req && open(req));
+    bridge.onOpenFiles(open);
   }, [navigate]);
 
   // Mobile: PDFs opened from other apps ("Open with Docsmith" / "Share → Docsmith").
@@ -101,9 +104,9 @@ export default function App() {
             <Route path="/account" element={<Account />} />
             <Route path="/pricing" element={<Pricing />} />
             <Route path="/terms" element={<Terms />} />
-            <Route path="/edit" element={<Editor mode="edit" />} />
-            <Route path="/sign" element={<Editor mode="sign" />} />
-            <Route path="/organize" element={<Organize />} />
+            <Route path="/edit" element={<Editor key={openedKey} mode="edit" />} />
+            <Route path="/sign" element={<Editor key={openedKey} mode="sign" />} />
+            <Route path="/organize" element={<Organize key={openedKey} />} />
             <Route path="*" element={<div className="center-msg"><h2>Page not found</h2><Link to="/">Back to all tools</Link></div>} />
           </Routes>
         </Suspense>

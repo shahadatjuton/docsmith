@@ -2,8 +2,11 @@
   "name": "docsmith-desktop",
   "productName": "Docsmith",
   "version": "1.0.0",
-  "description": "All-in-one PDF tools: read, edit, sign, merge, compress and convert PDFs — works offline.",
-  "author": "Docsmith",
+  "description": "All-in-one PDF and image tools: merge, compress, convert, edit and sign — works offline.",
+  "author": {
+    "name": "Docsmith",
+    "url": "https://github.com/shahadatjuton/docsmith"
+  },
   "license": "AGPL-3.0-or-later",
   "homepage": "https://github.com/shahadatjuton/docsmith",
   "repository": {
@@ -26,7 +29,7 @@
   "build": {
     "appId": "app.docsmith.desktop",
     "productName": "Docsmith",
-    "copyright": "Docsmith",
+    "copyright": "Copyright © 2026 Docsmith",
     "directories": {
       "output": "release",
       "buildResources": "build"
@@ -58,15 +61,34 @@
     ],
     "win": {
       "target": [
-        "nsis"
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
       ],
-      "icon": "build/icon.png"
+      "icon": "build/icon.ico",
+      "executableName": "Docsmith",
+      "requestedExecutionLevel": "asInvoker",
+      "legalTrademarks": "Docsmith"
     },
     "nsis": {
       "oneClick": false,
       "perMachine": false,
+      "allowElevation": true,
       "allowToChangeInstallationDirectory": true,
+      "license": "build/license.txt",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeaderIcon": "build/icon.ico",
       "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Docsmith",
+      "uninstallDisplayName": "Docsmith",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
+      "include": "build/installer.nsh",
       "artifactName": "Docsmith-Setup-${version}.${ext}"
     },
     "mac": {

@@ -6,7 +6,7 @@ const info = ipcRenderer.sendSync('app-info');
 contextBridge.exposeInMainWorld('docsmithDesktop', {
   platform: info.platform,
   version: info.version,
-  takeOpenedFile: () => ipcRenderer.invoke('take-opened-file'),
-  onOpenFile: (cb) => ipcRenderer.on('open-file', (_e, file) => cb(file)),
+  takeOpenedFiles: () => ipcRenderer.invoke('take-opened-files'),
+  onOpenFiles: (cb) => ipcRenderer.on('open-files', (_e, req) => cb(req)),
   saveFile: (name, data) => ipcRenderer.invoke('save-file', name, data),
 });

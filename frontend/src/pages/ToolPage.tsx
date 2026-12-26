@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { AlertCircle, ArrowLeft, CheckCircle2, Download, Loader2, RotateCcw } from 'lucide-react';
 import FileDrop from '../components/FileDrop';
 import FileList from '../components/FileList';
@@ -24,11 +24,14 @@ function acceptsFile(tool: ToolDef, f: File) {
 
 export default function ToolPage() {
   const { id = '' } = useParams();
+  const location = useLocation();
   const tool = toolById(id);
   if (!tool || !tool.api) {
     return <div className="center-msg"><h2>Tool not found</h2><Link to="/">Back to all tools</Link></div>;
   }
-  return <ToolRunner key={tool.id} tool={tool} />;
+  // New key when the desktop app opens files into this tool, so they replace the current ones.
+  const opened = (location.state as { opened?: number } | null)?.opened ?? '';
+  return <ToolRunner key={`${tool.id}:${opened}`} tool={tool} />;
 }
 
 function ToolRunner({ tool }: { tool: ToolDef }) {

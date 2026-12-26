@@ -12,12 +12,18 @@ interface CapacitorGlobal {
   Plugins: Record<string, CapacitorPlugin | undefined>;
 }
 
+/** A page to open in the desktop app, with the files to load into it. */
+export interface DesktopOpenRequest {
+  route: string;
+  files: { name: string; type: string; data: Uint8Array }[];
+}
+
 export interface DesktopBridge {
   platform: string;
   version: string;
-  /** A PDF the app was launched with ("Open with…" / double-click), if any. */
-  takeOpenedFile: () => Promise<{ name: string; data: Uint8Array } | null>;
-  onOpenFile: (cb: (file: { name: string; data: Uint8Array }) => void) => void;
+  /** Files the app was launched with (double-click, "Open with…", Explorer right-click menu, jump list), if any. */
+  takeOpenedFiles: () => Promise<DesktopOpenRequest | null>;
+  onOpenFiles: (cb: (req: DesktopOpenRequest) => void) => void;
   saveFile: (name: string, data: Uint8Array) => Promise<boolean>;
 }
 
