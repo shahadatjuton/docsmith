@@ -5,8 +5,10 @@ export function setHandoff(files: File[]) {
   pending = files;
 }
 
+/** Returns the waiting files. They're cleared on the next tick rather than immediately, so a page that
+ *  reads them twice while mounting (React StrictMode runs state initializers twice) gets them both times. */
 export function takeHandoff(): File[] {
-  const f = pending;
-  pending = [];
-  return f;
+  const files = pending;
+  if (files.length) setTimeout(() => { if (pending === files) pending = []; }, 0);
+  return files;
 }

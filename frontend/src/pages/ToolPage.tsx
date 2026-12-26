@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { AlertCircle, ArrowLeft, CheckCircle2, Download, Loader2, RotateCcw } from 'lucide-react';
+import { AlertCircle, ArrowRight, CheckCircle2, Download, Loader2, RotateCcw, WifiOff } from 'lucide-react';
 import FileDrop from '../components/FileDrop';
 import FileList from '../components/FileList';
+import ToolHeader from '../components/ToolHeader';
 import OptionsForm, { defaultValues, visibleOptions } from '../components/OptionsForm';
-import { toolById, type ToolDef } from '../tools';
+import { acceptLabel, acceptsFile, toneOf, toolById, type ToolDef } from '../tools';
 import { getCapabilities, runTool, type Capabilities, type ToolResult } from '../lib/api';
 import { downloadBlob, formatBytes } from '../lib/format';
 import { isNative } from '../lib/platform';
@@ -16,11 +17,6 @@ import { ApiError, accountsAvailable, canPurchase, useAuth } from '../lib/auth';
 type Status = 'idle' | 'working' | 'done' | 'error';
 
 const NEXT_STEPS = ['view', 'edit', 'sign', 'compress', 'merge', 'split', 'protect', 'page-numbers', 'watermark', 'pdf-to-word'];
-
-function acceptsFile(tool: ToolDef, f: File) {
-  const name = f.name.toLowerCase();
-  return tool.accept.split(',').some((a) => a.startsWith('.') && name.endsWith(a.trim()));
-}
 
 export default function ToolPage() {
   const { id = '' } = useParams();
@@ -109,42 +105,40 @@ function ToolRunner({ tool }: { tool: ToolDef }) {
   };
 
   const header = (
-    <div className="tool-head">
-      <Link to="/" className="back"><ArrowLeft size={16} /> All tools</Link>
-      <span className="card__icon" style={{ background: tool.color }}><tool.icon size={24} color="#fff" aria-hidden /></span>
-      <h1>{tool.title}</h1>
-      <p className="muted">{tool.description}</p>
-      {onDevice && <span className="badge badge--ok">Works offline · runs on this device</span>}
-    </div>
+    <ToolHeader tool={tool}>
+      {onDevice && <span className="badge badge--ok"><WifiOff size={13} aria-hidden /> Works offline on this device</span>}
+    </ToolHeader>
   );
 
   if (status === 'done' && result) {
     const isPdf = result.filename.toLowerCase().endsWith('.pdf');
     const saved = result.originalSize - result.blob.size;
     return (
-      <div className="tool">
+      <div className="tool" style={{ '--tone': toneOf(tool) } as CSSProperties}>
         {header}
         <div className="panel result">
-          <CheckCircle2 size={44} className="ok" aria-hidden />
-          <h2>Done! Your file is ready.</h2>
-          <p className="muted">{result.filename} · {formatBytes(result.blob.size)}</p>
+          <CheckCircle2 size={40} className="result__check" aria-hidden />
+          <h2>Your file is ready</h2>
+          <p className="result__file"><b>{result.filename}</b><span className="muted"> · {formatBytes(result.blob.size)}</span></p>
           {result.warning && (
             <div className="alert"><AlertCircle size={18} /><span>{result.warning} <Link to="/tool/ocr">Open the OCR tool</Link></span></div>
           )}
-          {tool.id === 'compress' && (
-            <p className="saving">
-              {saved > 0
-                ? <>Reduced by <b>{Math.round((saved / result.originalSize) * 100)}%</b> ({formatBytes(result.originalSize)} → {formatBytes(result.blob.size)})</>
-                : 'This PDF is already well optimized — it could not be made smaller.'}
-            </p>
+          {(tool.id === 'compress' || tool.id === 'compress-image') && (
+            saved > 0 ? (
+              <div className="saving" aria-label={`Reduced from ${formatBytes(result.originalSize)} to ${formatBytes(result.blob.size)}`}>
+                <div className="saving__row"><span>Before</span><span className="saving__bar"><i style={{ width: '100%' }} /></span><span>{formatBytes(result.originalSize)}</span></div>
+                <div className="saving__row saving__row--after"><span>After</span><span className="saving__bar"><i style={{ width: `${Math.max(2, (result.blob.size / result.originalSize) * 100)}%` }} /></span><span>{formatBytes(result.blob.size)}</span></div>
+                <p><b>{Math.round((saved / result.originalSize) * 100)}% smaller</b></p>
+              </div>
+            ) : <p className="muted">This file is already well optimized, so it couldn’t be made smaller.</p>
           )}
           <div className="row">
             <button className="btn btn--primary btn--lg" onClick={() => downloadBlob(result.blob, result.filename)}><Download size={18} /> {isNative() ? 'Save / share' : 'Download again'}</button>
-            <button className="btn" onClick={reset}><RotateCcw size={16} /> Start over</button>
+            <button className="btn btn--lg" onClick={reset}><RotateCcw size={16} /> Start over</button>
           </div>
           {isPdf && (
             <div className="next">
-              <span className="muted small">Continue with:</span>
+              <span className="next__label">Continue with</span>
               {NEXT_STEPS.filter((n) => n !== tool.id).slice(0, 7).map((n) => {
                 const t = toolById(n)!;
                 return <button key={n} className="chip" onClick={() => continueWith(n)}><t.icon size={14} /> {t.title}</button>;
@@ -157,7 +151,7 @@ function ToolRunner({ tool }: { tool: ToolDef }) {
   }
 
   return (
-    <div className="tool">
+    <div className="tool" style={{ '--tone': toneOf(tool) } as CSSProperties}>
       {header}
       {off && (
         <div className="alert"><AlertCircle size={18} />
@@ -167,16 +161,20 @@ function ToolRunner({ tool }: { tool: ToolDef }) {
         </div>
       )}
       {!files.length ? (
-        <FileDrop accept={tool.accept} multiple={tool.multiple} onFiles={addFiles} />
+        <FileDrop accept={tool.accept} multiple={tool.multiple} onFiles={addFiles}
+          hint={`${acceptLabel(tool)}${tool.minFiles ? ` · at least ${tool.minFiles} files` : ''}`} />
       ) : (
         <div className="workspace">
           <div className="panel">
-            <h3 className="panel__title">{files.length} file{files.length > 1 ? 's' : ''} selected{tool.reorder && files.length > 1 ? ' — set the order' : ''}</h3>
+            <div className="panel__head">
+              <h2 className="panel__title">{files.length} file{files.length > 1 ? 's' : ''}</h2>
+              {tool.reorder && files.length > 1 && <span className="muted small">Use the arrows to set the order</span>}
+            </div>
             <FileList files={files} onChange={setFiles} reorder={tool.reorder} />
             {(tool.multiple || files.length === 0) && <FileDrop compact accept={tool.accept} multiple={tool.multiple} onFiles={addFiles} />}
           </div>
           <div className="panel side">
-            {tool.options?.length ? <><h3 className="panel__title">Options</h3><OptionsForm options={tool.options} values={values} onChange={setValues} /></> : <p className="muted">No options needed — just press the button.</p>}
+            {tool.options?.length ? <><h2 className="panel__title">Options</h2><OptionsForm options={tool.options} values={values} onChange={setValues} /></> : <p className="muted">No options needed. Just press the button.</p>}
             {status === 'error' && <div className="alert alert--error"><AlertCircle size={18} /> {error}</div>}
             {(status === 'error' && (errorCode === 'daily_limit' || errorCode === 'file_too_large')) || (tooBig && accountsAvailable()) ? (
               <div className="upsell">
@@ -192,7 +190,7 @@ function ToolRunner({ tool }: { tool: ToolDef }) {
                 <button className="btn btn--ghost" onClick={() => abort.current?.abort()}>Cancel</button>
               </div>
             ) : (
-              <button className="btn btn--primary btn--lg btn--block" disabled={Boolean(validation)} onClick={start}>{tool.actionLabel}</button>
+              <button className="btn btn--primary btn--lg btn--block side__action" disabled={Boolean(validation)} onClick={start}>{tool.actionLabel}<ArrowRight size={18} aria-hidden /></button>
             )}
           </div>
         </div>

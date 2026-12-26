@@ -9,6 +9,8 @@ import { isPasswordError, openPdf, type PageViewport, type PDFDocumentProxy } fr
 import { exportEdits, FONT_CSS, LINE_HEIGHT, type El, type ElType, type FontKey } from '../lib/exportEdits';
 import { baseName, downloadBlob, uid } from '../lib/format';
 import { takeHandoff } from '../lib/handoff';
+import ToolHeader from '../components/ToolHeader';
+import { toolById } from '../tools';
 
 type Tool = 'select' | 'text' | 'whiteout' | 'highlight' | 'rect' | 'ellipse' | 'draw' | 'place';
 
@@ -284,10 +286,8 @@ export default function Editor({ mode }: { mode: 'edit' | 'sign' }) {
   if (!file) {
     return (
       <div className="tool">
-        <div className="tool-head">
-          <h1>{mode === 'sign' ? 'Sign PDF' : 'Edit PDF'}</h1>
-          <p className="muted">{mode === 'sign' ? 'Create your signature and place it on the document.' : 'Add text, images, shapes, highlights and drawings.'} Everything happens in your browser — your file is never uploaded.</p>
-        </div>
+        <ToolHeader tool={toolById(mode)!}
+          description={<>{mode === 'sign' ? 'Create your signature and place it on the document.' : 'Add text, images, shapes, highlights and drawings.'} Your file stays on this device.</>} />
         <FileDrop accept=".pdf,application/pdf" onFiles={(f) => setFile(f[0])} />
       </div>
     );

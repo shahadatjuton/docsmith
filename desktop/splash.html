@@ -2,11 +2,21 @@
 <html><head><meta charset="utf-8"><title>Docsmith</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
 <style>
-  html,body{height:100%;margin:0;background:#12141a;color:#9aa1ad;font-family:system-ui,"Segoe UI",sans-serif}
-  body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px}
-  .logo{font-size:28px;font-weight:600;color:#e8eaef;letter-spacing:-.02em}.logo b{color:#e5322d}
-  .bar{width:180px;height:4px;border-radius:4px;background:#242833;overflow:hidden}
-  .bar i{display:block;width:40%;height:100%;background:#e5322d;animation:m 1.1s ease-in-out infinite}
-  @keyframes m{0%{transform:translateX(-100%)}100%{transform:translateX(250%)}}
+  :root{color-scheme:light dark;--bg:#f6f7f9;--ink:#16181d;--muted:#5b616e;--track:#e4e6eb}
+  @media (prefers-color-scheme:dark){:root{--bg:#111317;--ink:#eceef2;--muted:#a0a6b2;--track:#2a2f38}}
+  html,body{height:100%;margin:0;background:var(--bg);color:var(--muted);font:14px "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
+  body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px}
+  .logo{display:flex;align-items:center;gap:12px;font:600 26px "Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;color:var(--ink);letter-spacing:-.01em}
+  .bar{width:160px;height:3px;border-radius:3px;background:var(--track);overflow:hidden}
+  .bar i{display:block;width:35%;height:100%;background:#e8590c;animation:m 1.2s ease-in-out infinite}
+  @keyframes m{0%{transform:translateX(-100%)}100%{transform:translateX(300%)}}
+  @media (prefers-reduced-motion:reduce){.bar i{animation:none;width:100%;opacity:.5}}
 </style></head>
-<body><div class="logo">PDF<b>Kit</b></div><div class="bar"><i></i></div><div>Starting…</div></body></html>
+<body>
+  <div class="logo">
+    <svg viewBox="0 0 32 32" width="40" height="40" aria-hidden="true"><rect width="32" height="32" rx="7.5" fill="#E8590C"/><path d="M9.5 5.5h9.25l5.25 5.25V26.5h-14.5z" fill="#fff"/><path d="M18.75 5.5v5.25H24z" fill="#FFC9A3"/><path d="M16.75 14.25l1.3 3.2 3.2 1.3-3.2 1.3-1.3 3.2-1.3-3.2-3.2-1.3 3.2-1.3z" fill="#E8590C"/></svg>
+    Docsmith
+  </div>
+  <div class="bar"><i></i></div>
+  <div>Starting…</div>
+</body></html>

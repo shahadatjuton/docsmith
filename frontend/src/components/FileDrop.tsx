@@ -7,6 +7,8 @@ interface Props {
   onFiles: (files: File[]) => void;
   compact?: boolean;
   label?: ReactNode;
+  /** Accepted formats, shown under the button, e.g. "PDF, JPG, PNG". */
+  hint?: string;
 }
 
 function matches(file: File, accept: string) {
@@ -15,7 +17,7 @@ function matches(file: File, accept: string) {
   return parts.some((p) => (p.startsWith('.') ? name.endsWith(p) : p === file.type || (p.endsWith('/*') && file.type.startsWith(p.slice(0, -1)))));
 }
 
-export default function FileDrop({ accept, multiple, onFiles, compact, label }: Props) {
+export default function FileDrop({ accept, multiple, onFiles, compact, label, hint }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
   const [error, setError] = useState('');
@@ -41,11 +43,18 @@ export default function FileDrop({ accept, multiple, onFiles, compact, label }: 
     >
       <input ref={input} type="file" hidden accept={accept} multiple={multiple}
         onChange={(e) => { handle(e.target.files); e.target.value = ''; }} />
-      <Upload size={compact ? 18 : 28} aria-hidden />
-      {label ?? (
+      {compact ? (
+        <><Upload size={16} aria-hidden /><strong>{label ?? 'Add more files'}</strong></>
+      ) : (
         <>
-          <strong>{compact ? 'Add more files' : `Choose ${multiple ? 'files' : 'a file'}`}</strong>
-          {!compact && <span className="muted">or drop {multiple ? 'them' : 'it'} here</span>}
+          <span className="drop__icon"><Upload size={24} aria-hidden /></span>
+          {label ?? (
+            <>
+              <span className="drop__cta">Choose {multiple ? 'files' : 'a file'}</span>
+              <span className="muted">or drop {multiple ? 'them' : 'it'} here</span>
+            </>
+          )}
+          {hint && <span className="drop__hint">{hint}</span>}
         </>
       )}
       {error && <span className="drop__error">{error}</span>}

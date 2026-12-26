@@ -21,11 +21,22 @@ const ResetPassword = lazy(() => AccountPages.then((m) => ({ default: m.ResetPas
 const Account = lazy(() => AccountPages.then((m) => ({ default: m.Account })));
 const Pricing = lazy(() => AccountPages.then((m) => ({ default: m.Pricing })));
 
+export function LogoMark({ size = 28 }: { size?: number }) {
+  return (
+    <svg viewBox="0 0 32 32" width={size} height={size} aria-hidden>
+      <rect width="32" height="32" rx="7.5" fill="#E8590C" />
+      <path d="M9.5 5.5h9.25l5.25 5.25V26.5h-14.5z" fill="#fff" />
+      <path d="M18.75 5.5v5.25H24z" fill="#FFC9A3" />
+      <path d="M16.75 14.25l1.3 3.2 3.2 1.3-3.2 1.3-1.3 3.2-1.3-3.2-3.2-1.3 3.2-1.3z" fill="#E8590C" />
+    </svg>
+  );
+}
+
 function Logo() {
   return (
     <Link to="/" className="logo" aria-label="Docsmith home">
-      <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden><rect width="32" height="32" rx="7" fill="var(--brand)" /><path d="M10 7h9l5 5v13H10z" fill="#fff" /><path d="M19 7v5h5" fill="#f6b4b2" /><rect x="13" y="16" width="8" height="2" rx="1" fill="var(--brand)" /><rect x="13" y="20" width="6" height="2" rx="1" fill="var(--brand)" /></svg>
-      <span>PDF<b>Kit</b></span>
+      <LogoMark />
+      <span>Docsmith</span>
     </Link>
   );
 }

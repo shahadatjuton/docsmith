@@ -349,3 +349,42 @@ export const TOOLS: ToolDef[] = [
 ];
 
 export const toolById = (id: string) => TOOLS.find((t) => t.id === id);
+
+/** Colour (used as a tint behind icons) and a one-line summary for each category. */
+export const CATEGORY_META: Record<Category, { color: string; blurb: string }> = {
+  'View & edit': { color: '#2563eb', blurb: 'Read, annotate, fill and sign — right on your device.' },
+  Organize: { color: '#d9480f', blurb: 'Combine, split and rearrange pages.' },
+  Optimize: { color: '#16a34a', blurb: 'Smaller, cleaner, print-ready files.' },
+  'Convert from PDF': { color: '#4f46e5', blurb: 'Turn PDFs into Word, Excel, images and more.' },
+  'Convert to PDF': { color: '#b45309', blurb: 'Make PDFs from documents, images and eBooks.' },
+  'Edit content': { color: '#be185d', blurb: 'Stamp, number, redact and tidy up pages.' },
+  Security: { color: '#475569', blurb: 'Passwords, permissions and hidden data.' },
+  'Image tools': { color: '#0891b2', blurb: 'Convert, shrink and resize photos in bulk.' },
+};
+
+/** Most-used tools, shown first on the home page and when suggesting tools for dropped files. */
+export const POPULAR = ['merge', 'compress', 'pdf-to-word', 'edit', 'sign', 'jpg-to-pdf', 'image-converter', 'compress-image', 'split', 'word-to-pdf'];
+
+export const toneOf = (t: ToolDef) => CATEGORY_META[t.category].color;
+
+/** Whether a tool can take this file (by extension, like the server checks). */
+export function acceptsFile(tool: ToolDef, f: File) {
+  const name = f.name.toLowerCase();
+  return tool.accept.split(',').some((a) => a.trim().startsWith('.') && name.endsWith(a.trim()));
+}
+
+/** Tools that can work on all of these files, most popular first. */
+export function toolsForFiles(files: File[]): ToolDef[] {
+  const fits = TOOLS.filter((t) => files.every((f) => acceptsFile(t, f))
+    && files.length >= (t.minFiles ?? 1) && (t.multiple || files.length === 1));
+  const rank = (t: ToolDef) => { const i = POPULAR.indexOf(t.id); return i < 0 ? 100 + TOOLS.indexOf(t) : i; };
+  return fits.sort((a, b) => rank(a) - rank(b));
+}
+
+/** Short, human list of accepted formats, e.g. "PDF, JPG, PNG and 5 more". */
+export function acceptLabel(tool: ToolDef) {
+  const alias: Record<string, string> = { JPEG: 'JPG', JFIF: 'JPG', TIF: 'TIFF', HEIF: 'HEIC', HTM: 'HTML', OXPS: 'XPS' };
+  const exts = [...new Set(tool.accept.split(',').map((a) => a.trim()).filter((a) => a.startsWith('.'))
+    .map((a) => { const e = a.slice(1).toUpperCase(); return alias[e] ?? e; }))];
+  return exts.length > 6 ? `${exts.slice(0, 5).join(', ')} and ${exts.length - 5} more` : exts.join(', ');
+}

@@ -9,6 +9,8 @@ import { isPasswordError, loadViewerModule, openPdf, renderThumb, type PDFDocume
 import { downloadBlob } from '../lib/format';
 import { canPrint } from '../lib/platform';
 import { setHandoff, takeHandoff } from '../lib/handoff';
+import ToolHeader from '../components/ToolHeader';
+import { toolById } from '../tools';
 
 type ViewerMod = Awaited<ReturnType<typeof loadViewerModule>>;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -155,7 +157,7 @@ export default function Viewer() {
   if (!file) {
     return (
       <div className="tool">
-        <div className="tool-head"><h1>Read PDF</h1><p className="muted">Open a PDF to read it right in your browser. Nothing is uploaded.</p></div>
+        <ToolHeader tool={toolById('view')!} description="Open a PDF to read, search and print it. Nothing is uploaded." />
         <FileDrop accept=".pdf,application/pdf" onFiles={(f) => setFile(f[0])} />
       </div>
     );

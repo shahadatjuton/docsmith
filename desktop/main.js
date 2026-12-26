@@ -1,5 +1,5 @@
 // Docsmith desktop app: starts the bundled PDF server on a private local port and shows the UI in a window.
-const { app, BrowserWindow, Menu, dialog, ipcMain, screen, shell } = require('electron');
+const { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, screen, shell } = require('electron');
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const http = require('node:http');
@@ -190,7 +190,7 @@ function createWindow() {
     minWidth: 720,
     minHeight: 500,
     title: 'Docsmith',
-    backgroundColor: '#12141a',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#111317' : '#f6f7f9', // matches the app's light/dark theme
     show: false,
     icon: path.join(__dirname, 'build', process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
     webPreferences: {

@@ -9,7 +9,7 @@
     "android": "npm run sync && cap open android",
     "ios": "npm run sync && cap open ios",
     "apk": "npm run sync && cd android && gradlew assembleDebug",
-    "icons": "capacitor-assets generate --iconBackgroundColor #e5322d --splashBackgroundColor #12141a"
+    "icons": "capacitor-assets generate --iconBackgroundColor #e8590c --splashBackgroundColor #f6f7f9 --splashBackgroundColorDark #111317"
   },
   "dependencies": {
     "@capacitor/android": "7.6.10",

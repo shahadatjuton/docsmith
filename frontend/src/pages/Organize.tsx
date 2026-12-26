@@ -5,6 +5,8 @@ import FileDrop from '../components/FileDrop';
 import { isPasswordError, openPdf, renderThumb, type PDFDocumentProxy } from '../lib/pdfjs';
 import { baseName, downloadBlob, uid } from '../lib/format';
 import { takeHandoff } from '../lib/handoff';
+import ToolHeader from '../components/ToolHeader';
+import { toolById } from '../tools';
 
 interface Source { name: string; bytes: Uint8Array; doc: PDFDocumentProxy; color: string }
 interface Item { id: string; src: number; page: number; rotation: number; blank?: { w: number; h: number } }
@@ -143,10 +145,8 @@ export default function Organize() {
   if (!sources.length) {
     return (
       <div className="tool">
-        <div className="tool-head">
-          <h1>Organize pages</h1>
-          <p className="muted">Reorder, rotate, delete, duplicate and insert pages. Add several PDFs to combine them. Everything happens in your browser.</p>
-        </div>
+        <ToolHeader tool={toolById('organize')!}
+          description="Reorder, rotate, delete, duplicate and insert pages. Add several PDFs to combine them. Your files stay on this device." />
         {busy ? <div className="center-msg"><Loader2 className="spin" /> Opening…</div> : <FileDrop accept=".pdf,application/pdf" multiple onFiles={addFiles} />}
         {error && <div className="alert alert--error">{error}</div>}
       </div>
