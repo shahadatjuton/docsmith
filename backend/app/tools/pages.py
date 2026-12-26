@@ -409,3 +409,34 @@ def booklet(files, opts, workdir: Path) -> Path:
             page.draw_line((sheet.width / 2, sheet.height - 12), (sheet.width / 2, sheet.height), color=(.6, .6, .6), width=.5)
     src.close()
     return save_pdf(out, workdir / f"{stem(files[0])}_booklet.pdf")
+
+
+# --------------------------------------------------------------------------- Markdown to PDF
+
+
+@tool("markdown_to_pdf", accept={".md", ".markdown"}, max_files=20)
+def markdown_to_pdf_tool(files, opts, workdir: Path) -> Path:
+    from ..docrender import markdown_to_pdf
+
+    size = opts.get("page_size", "a4")
+    font = to_float(opts.get("font_size"), 11, 7, 20)
+    numbers = to_bool(opts.get("page_numbers", "true"))
+    outputs = []
+    for f in files:
+        try:
+            text = f.read_text(encoding="utf-8-sig")
+        except UnicodeDecodeError:
+            text = f.read_text(encoding="latin-1")
+        if not text.strip():
+            raise ToolError(f"'{f.name}' is empty.")
+        outputs.append(markdown_to_pdf(text, workdir / f"{stem(f)}.pdf", page=size, font_size=font,
+                                       page_numbers=numbers, title=f.stem))
+    if len(outputs) > 1 and to_bool(opts.get("merge")):
+        merged = pymupdf.open()
+        toc = []
+        for f, o in zip(files, outputs):
+            toc.append([1, f.stem, merged.page_count + 1])
+            merged.insert_pdf(pymupdf.open(o))
+        merged.set_toc(toc)
+        return save_pdf(merged, workdir / "documents.pdf")
+    return single_or_zip(outputs, workdir, "documents.zip")

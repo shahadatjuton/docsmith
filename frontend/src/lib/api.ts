@@ -14,6 +14,8 @@ export interface Capabilities {
   office: boolean;
   ghostscript: boolean;
   ocr: boolean;
+  /** AI tools (Claude) are configured on the server. */
+  ai?: boolean;
   max_upload_mb: number;
   accounts?: boolean;
   plans?: Record<'anonymous' | 'free' | 'pro', { daily_tasks: number; max_mb: number }> | null;

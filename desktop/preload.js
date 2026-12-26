@@ -9,4 +9,6 @@ contextBridge.exposeInMainWorld('docsmithDesktop', {
   takeOpenedFiles: () => ipcRenderer.invoke('take-opened-files'),
   onOpenFiles: (cb) => ipcRenderer.on('open-files', (_e, req) => cb(req)),
   saveFile: (name, data) => ipcRenderer.invoke('save-file', name, data),
+  aiKeyStatus: () => ipcRenderer.invoke('ai-key-status'),
+  setAiKey: (key) => ipcRenderer.invoke('set-ai-key', key),
 });

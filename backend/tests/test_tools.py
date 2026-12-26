@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import io
+import json
 import zipfile
 
 import pymupdf
@@ -521,3 +522,99 @@ def test_sign_repairs_broken_pdf_structure():
     signed = ok(call("sign_certificate", [("broken.pdf", broken, "application/pdf")], mode="self", name="Jane"), ".pdf")
     report = ok(call("verify_signatures", [("s.pdf", signed, "application/pdf")]), ".pdf")
     assert "Integrity: OK" in pymupdf.open("pdf", report)[0].get_text()
+
+
+# --------------------------------------------------------------------------- Markdown to PDF, AI tools (Claude mocked)
+
+
+def test_markdown_to_pdf():
+    md = ("# Report\n\nSome **bold** text and a list:\n\n- one\n- two\n\n| A | B |\n|---|---|\n| 1 | 2 |\n\n"
+          "## বাংলা\n\nআমার সোনার বাংলা\n\n<script>alert(1)</script>\n")
+    data = ok(call("markdown_to_pdf", [("notes.md", md.encode(), "text/markdown")]), ".pdf")
+    text = pymupdf.open("pdf", data)[0].get_text()
+    assert "Report" in text and "bold" in text and "আমার" in text
+    assert "<script>" in text or "alert" in text    # raw HTML is shown as text, never interpreted
+    long_md = "\n\n".join(f"Paragraph {i} " + "word " * 80 for i in range(60))
+    assert pdf_pages(ok(call("markdown_to_pdf", [("long.md", long_md.encode(), "text/markdown")]), ".pdf")) > 3
+
+
+def test_ai_tools_disabled_without_key(monkeypatch):
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("ANTHROPIC_AUTH_TOKEN", raising=False)
+    r = call("ai_summarize", [PDF])
+    assert r.status_code == 400 and "isn't enabled" in r.json()["detail"].lower() or "aren't enabled" in r.json()["detail"].lower()
+    assert client.get("/api/capabilities").json()["ai"] is False
+
+
+def _fake_message(*blocks, stop="end_turn"):
+    from types import SimpleNamespace as NS
+    return NS(stop_reason=stop, content=[NS(type="text", text=t, citations=c) for t, c in blocks])
+
+
+def test_ai_chat_builds_answer_with_page_citations(monkeypatch):
+    from types import SimpleNamespace as NS
+    from app.tools import ai
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
+    seen = {}
+
+    def fake_ask(messages, system, **kw):
+        seen["messages"] = messages
+        return _fake_message(("The total is ", None),
+                             ("$1.50 per apple", [NS(start_page_number=1, cited_text="Apple 3 1.50")]),
+                             (" and $2.25 per pear.", [NS(start_page_number=2, cited_text="Pear 10 2.25")]))
+    monkeypatch.setattr(ai, "_ask", fake_ask)
+    history = json.dumps([{"question": "What is this?", "answer": "A price list."}])
+    data = json.loads(ok(call("ai_chat", [PDF], question="What do fruits cost?", history=history), ".json"))
+    assert data["answer"] == "The total is $1.50 per apple [1] and $2.25 per pear. [2]"
+    assert [c["page"] for c in data["citations"]] == [1, 2]
+    msgs = seen["messages"]
+    assert msgs[0]["content"][0]["type"] == "document" and msgs[0]["content"][0]["citations"] == {"enabled": True}
+    assert msgs[0]["content"][0]["cache_control"] == {"type": "ephemeral"}
+    assert [m["role"] for m in msgs] == ["user", "assistant", "user"] and msgs[-1]["content"] == "What do fruits cost?"
+    assert call("ai_chat", [PDF], question="").status_code == 400
+
+
+def test_ai_summarize_and_translate(monkeypatch):
+    from app.tools import ai
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
+    calls = []
+
+    def fake_ask(messages, system, **kw):
+        calls.append(system)
+        if "translator" in system:
+            return _fake_message((messages[0]["content"].replace("Hello", "আমার"), None))
+        return _fake_message(("**Key point:** prices of fruit.", None))
+    monkeypatch.setattr(ai, "_ask", fake_ask)
+    md = ok(call("ai_summarize", [PDF], style="bullets"), ".md").decode()
+    assert "Summary of doc.pdf" in md and "Key point" in md
+    ok(call("ai_summarize", [PDF], output="pdf", language="bn"), ".pdf")
+    assert "Bengali" in calls[-1]
+    data = ok(call("ai_translate", [PDF], language="bn"), ".pdf")
+    assert "আমার" in pymupdf.open("pdf", data)[0].get_text()  # (conjuncts render fine but extract poorly)
+    assert call("ai_translate", [PDF], language="xx").status_code == 400
+
+
+def test_ai_refusal_and_api_errors_become_messages(monkeypatch):
+    import anthropic
+    from app.tools import ai
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
+
+    class FakeStream:
+        def __init__(self, exc=None, msg=None): self.exc, self.msg = exc, msg
+        def __enter__(self):
+            if self.exc: raise self.exc
+            return self
+        def __exit__(self, *a): return False
+        def get_final_message(self): return self.msg
+
+    class FakeClient:
+        def __init__(self, stream): self.beta = type("B", (), {"messages": type("M", (), {"stream": lambda _s, **kw: stream})()})()
+
+    monkeypatch.setattr(ai, "_client", lambda: FakeClient(FakeStream(msg=_fake_message(("", None), stop="refusal"))))
+    r = call("ai_summarize", [PDF])
+    assert r.status_code == 400 and "declined" in r.json()["detail"]
+    req = __import__("httpx").Request("POST", "https://api.anthropic.com/v1/messages")
+    err = anthropic.AuthenticationError("bad key", response=__import__("httpx").Response(401, request=req), body=None)
+    monkeypatch.setattr(ai, "_client", lambda: FakeClient(FakeStream(exc=err)))
+    r = call("ai_summarize", [PDF])
+    assert r.status_code == 400 and "API key" in r.json()["detail"]

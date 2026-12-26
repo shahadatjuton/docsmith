@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { AlertCircle, ArrowRight, CheckCircle2, Download, Loader2, RotateCcw, WifiOff } from 'lucide-react';
+import { AlertCircle, ArrowRight, Check, CheckCircle2, Copy, Download, Loader2, RotateCcw, WifiOff } from 'lucide-react';
 import FileDrop from '../components/FileDrop';
 import FileList from '../components/FileList';
 import ToolHeader from '../components/ToolHeader';
@@ -9,13 +9,35 @@ import OptionsForm, { defaultValues, visibleOptions } from '../components/Option
 import { acceptLabel, acceptsFile, toneOf, toolById, type ToolDef } from '../tools';
 import { getCapabilities, runTool, type Capabilities, type ToolResult } from '../lib/api';
 import { downloadBlob, formatBytes } from '../lib/format';
-import { isNative } from '../lib/platform';
+import { isDesktop, isNative } from '../lib/platform';
 import { setHandoff, takeHandoff } from '../lib/handoff';
 import { runsOnDevice, toolHref, unavailable } from './Home';
 import { localSupports, runLocalTool } from '../lib/localTools';
 import { ApiError, accountsAvailable, canPurchase, useAuth } from '../lib/auth';
+import { renderMarkdown } from '../lib/markdown';
 
 type Status = 'idle' | 'working' | 'done' | 'error';
+
+/** Text results (summaries, Markdown, extracted text) are shown on the page, not only downloaded. */
+function TextPreview({ blob, filename }: { blob: Blob; filename: string }) {
+  const [text, setText] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  useEffect(() => { blob.text().then(setText); }, [blob]);
+  if (text === null) return null;
+  const isMd = /\.(md|markdown)$/i.test(filename);
+  const copy = async () => { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 1500); };
+  return (
+    <div className="preview">
+      <div className="preview__bar">
+        <span className="muted small">Preview</span>
+        <button className="btn btn--sm" onClick={copy}>{copied ? <><Check size={14} /> Copied</> : <><Copy size={14} /> Copy text</>}</button>
+      </div>
+      {isMd
+        ? <div className="preview__body prose" dangerouslySetInnerHTML={{ __html: renderMarkdown(text) }} />
+        : <pre className="preview__body">{text}</pre>}
+    </div>
+  );
+}
 
 const NEXT_STEPS = ['view', 'edit', 'sign', 'compress', 'merge', 'split', 'protect', 'page-numbers', 'watermark', 'pdf-to-word'];
 
@@ -121,6 +143,7 @@ function ToolRunner({ tool }: { tool: ToolDef }) {
           <CheckCircle2 size={40} className="result__check" aria-hidden />
           <h2>Your file is ready</h2>
           <p className="result__file"><b>{result.filename}</b><span className="muted"> · {formatBytes(result.blob.size)}</span></p>
+          {/\.(md|markdown|txt)$/i.test(result.filename) && result.blob.size < 400_000 && <TextPreview blob={result.blob} filename={result.filename} />}
           {result.warning && (
             <div className="alert"><AlertCircle size={18} /><span>{result.warning} <Link to="/tool/ocr">Open the OCR tool</Link></span></div>
           )}
@@ -158,7 +181,9 @@ function ToolRunner({ tool }: { tool: ToolDef }) {
         <div className="alert"><AlertCircle size={18} />
           {off.startsWith('Needs a server')
             ? <span>This tool runs on a Docsmith server. <Link to="/settings">Set your server address in Settings</Link>.</span>
-            : <span>This tool needs {tool.needs === 'office' ? 'LibreOffice' : tool.needs === 'ocr' ? 'Tesseract OCR' : 'Ghostscript'} on the server, which isn’t installed.</span>}
+            : tool.needs === 'ai'
+              ? <span>AI features aren’t set up on this server. The owner can enable them by adding an Anthropic API key{isDesktop() ? ' in Settings' : ''}.</span>
+              : <span>This tool needs {tool.needs === 'office' ? 'LibreOffice' : tool.needs === 'ocr' ? 'Tesseract OCR' : 'Ghostscript'} on the server, which isn’t installed.</span>}
         </div>
       )}
       {!files.length ? (

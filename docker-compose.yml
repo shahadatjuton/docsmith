@@ -14,6 +14,10 @@ services:
       PUBLIC_URL: ""              # e.g. https://pdf.example.com — used in sitemap.xml / robots.txt
       ADMIN_TOKEN: ""             # set to enable GET /api/admin/stats (Authorization: Bearer <token>)
       # SENTRY_DSN: ""            # optional error monitoring (also add sentry-sdk to backend/requirements.txt)
+      # AI tools (Chat with PDF, Summarize, Translate) - off unless a key is set; usage is billed to that key
+      # ANTHROPIC_API_KEY: ""     # better: pass it from your environment or a secrets manager, not this file
+      # AI_MODEL: "claude-opus-5-5"
+      # AI_MAX_PAGES: "300"
       # Accounts & plans (see README "Accounts, plans & payments")
       ANON_DAILY_TASKS: "10"
       FREE_DAILY_TASKS: "30"

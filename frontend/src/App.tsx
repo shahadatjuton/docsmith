@@ -14,6 +14,8 @@ const Viewer = lazy(() => import('./pages/Viewer'));
 const Editor = lazy(() => import('./pages/Editor'));
 const Organize = lazy(() => import('./pages/Organize'));
 const Settings = lazy(() => import('./pages/Settings'));
+const Chat = lazy(() => import('./pages/Chat'));
+const Workflows = lazy(() => import('./pages/Workflows'));
 const AccountPages = import('./pages/AccountPages');
 const Login = lazy(() => AccountPages.then((m) => ({ default: () => <m.AuthForm mode="login" /> })));
 const Signup = lazy(() => AccountPages.then((m) => ({ default: () => <m.AuthForm mode="signup" /> })));
@@ -135,6 +137,8 @@ export default function App() {
             <Route path="/edit" element={<Editor key={openedKey} mode="edit" />} />
             <Route path="/sign" element={<Editor key={openedKey} mode="sign" />} />
             <Route path="/organize" element={<Organize key={openedKey} />} />
+            <Route path="/chat" element={<Chat key={openedKey} />} />
+            <Route path="/workflows" element={<Workflows key={openedKey} />} />
             <Route path="*" element={<div className="center-msg"><h2>Page not found</h2><Link to="/">Back to all tools</Link></div>} />
           </Routes>
         </Suspense>

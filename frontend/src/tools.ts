@@ -5,12 +5,13 @@ import {
   ListOrdered, PanelTop, EyeOff, Layers, Info, Contrast, Lock, Unlock, PenLine, Signature, LayoutGrid,
   Image, ImageMinus, Scaling, FileDiff, Grid3x3, Eraser, ShieldCheck, BookText, FileCode2, Maximize2, MessageSquareOff,
   ScanLine, WandSparkles, TextSelect, FileKey, FileCheck2, Bookmark, BookCopy, Droplets,
+  MessagesSquare, NotebookText, Languages, FileDown, Workflow,
 } from 'lucide-react';
 
-export type Category = 'View & edit' | 'Organize' | 'Optimize' | 'Convert from PDF' | 'Convert to PDF' | 'Edit content' | 'Security' | 'Image tools';
+export type Category = 'View & edit' | 'AI assistant' | 'Organize' | 'Optimize' | 'Convert from PDF' | 'Convert to PDF' | 'Edit content' | 'Security' | 'Image tools';
 
 export const CATEGORIES: Category[] = [
-  'View & edit', 'Organize', 'Optimize', 'Convert from PDF', 'Convert to PDF', 'Edit content', 'Security', 'Image tools',
+  'View & edit', 'AI assistant', 'Organize', 'Optimize', 'Convert from PDF', 'Convert to PDF', 'Edit content', 'Security', 'Image tools',
 ];
 
 type Values = Record<string, string | boolean>;
@@ -47,7 +48,7 @@ export interface ToolDef {
   reorder?: boolean;
   options?: Option[];
   defaults?: Record<string, string>; // fixed options sent to the API
-  needs?: 'office' | 'ghostscript' | 'ocr';
+  needs?: 'office' | 'ghostscript' | 'ocr' | 'ai';
   /** Offer a "Take photo" button (phone camera) next to the file picker. */
   camera?: boolean;
   actionLabel: string;
@@ -63,6 +64,13 @@ const imageFormats = [
   { value: 'jpg', label: 'JPG' }, { value: 'png', label: 'PNG' }, { value: 'webp', label: 'WebP' }, { value: 'avif', label: 'AVIF (smallest)' },
   { value: 'heic', label: 'HEIC' }, { value: 'gif', label: 'GIF' }, { value: 'bmp', label: 'BMP' }, { value: 'tiff', label: 'TIFF' },
   { value: 'ico', label: 'ICO (icon)' }, { value: 'pdf', label: 'PDF' },
+];
+const AI_LANGS = [
+  { value: 'en', label: 'English' }, { value: 'bn', label: 'Bengali (বাংলা)' }, { value: 'hi', label: 'Hindi' }, { value: 'ar', label: 'Arabic' },
+  { value: 'ur', label: 'Urdu' }, { value: 'es', label: 'Spanish' }, { value: 'fr', label: 'French' }, { value: 'de', label: 'German' },
+  { value: 'pt', label: 'Portuguese' }, { value: 'it', label: 'Italian' }, { value: 'nl', label: 'Dutch' }, { value: 'ru', label: 'Russian' },
+  { value: 'tr', label: 'Turkish' }, { value: 'id', label: 'Indonesian' }, { value: 'ms', label: 'Malay' }, { value: 'el', label: 'Greek' },
+  { value: 'pl', label: 'Polish' }, { value: 'uk', label: 'Ukrainian' },
 ];
 const OCR_LANGS = [
         { value: 'eng', label: 'English' }, { value: 'ben', label: 'Bengali' }, { value: 'hin', label: 'Hindi' }, { value: 'ara', label: 'Arabic' },
@@ -92,6 +100,22 @@ export const TOOLS: ToolDef[] = [
   { id: 'edit', title: 'Edit PDF', description: 'Add text, images, shapes, highlights and drawings. White-out existing content.', category: 'View & edit', icon: PenLine, color: '#7c3aed', route: '/edit', accept: PDF, actionLabel: 'Edit' },
   { id: 'sign', title: 'Sign PDF', description: 'Draw, type or upload your signature and place it on any page.', category: 'View & edit', icon: Signature, color: '#0891b2', route: '/sign', accept: PDF, actionLabel: 'Sign' },
   { id: 'organize', title: 'Organize pages', description: 'Reorder, rotate, delete, duplicate and insert pages visually. Combine several PDFs.', category: 'Organize', icon: LayoutGrid, color: '#ea580c', route: '/organize', accept: PDF, multiple: true, actionLabel: 'Organize' },
+
+  // ---------------------------------------------------------------- AI assistant (Claude; needs an API key on the server)
+  { id: 'chat-pdf', title: 'Chat with PDF', description: 'Ask questions about a document and get answers that point to the exact pages.', category: 'AI assistant', icon: MessagesSquare, color: '#0f766e', route: '/chat', accept: PDF, needs: 'ai', actionLabel: 'Start chatting' },
+  { id: 'summarize-pdf', title: 'Summarize PDF', description: 'Get the key points of a long document in seconds: brief, detailed, bullets or action items.', category: 'AI assistant', icon: NotebookText, color: '#0f766e', api: 'ai_summarize', accept: PDF, needs: 'ai', actionLabel: 'Summarize',
+    options: [
+      { name: 'style', label: 'Summary type', type: 'select', default: 'brief', options: [
+        { value: 'brief', label: 'Brief overview' }, { value: 'detailed', label: 'Detailed, section by section' },
+        { value: 'bullets', label: 'Key points as bullets' }, { value: 'actions', label: 'Action items, deadlines and amounts' }] },
+      { name: 'language', label: 'Write the summary in', type: 'select', default: '', options: [{ value: '', label: 'The document’s language' }, ...AI_LANGS] },
+      { name: 'output', label: 'Save as', type: 'select', default: 'md', options: [{ value: 'md', label: 'Text (shown on screen, .md)' }, { value: 'pdf', label: 'PDF' }] },
+    ] },
+  { id: 'translate-pdf', title: 'Translate PDF', description: 'Translate a document into another language, keeping its headings, lists and tables.', category: 'AI assistant', icon: Languages, color: '#0f766e', api: 'ai_translate', accept: PDF, needs: 'ai', actionLabel: 'Translate',
+    options: [
+      { name: 'language', label: 'Translate into', type: 'select', default: 'en', options: AI_LANGS },
+      { name: 'output', label: 'Save as', type: 'select', default: 'pdf', options: [{ value: 'pdf', label: 'PDF' }, { value: 'md', label: 'Text (.md)' }] },
+    ] },
 
   // ---------------------------------------------------------------- Organize
   { id: 'merge', title: 'Merge PDF', description: 'Combine many PDFs, images and Word/Excel/PowerPoint files into one PDF in the order you want.', category: 'Organize', icon: Combine, color: '#e5322d', api: 'merge', accept: `${PDF},${IMG},${OFFICE}`, multiple: true, minFiles: 2, reorder: true, actionLabel: 'Merge files',
@@ -145,6 +169,7 @@ export const TOOLS: ToolDef[] = [
         { value: 'a4', label: 'A4 (folds to A5)' }, { value: 'letter', label: 'US Letter (folds to half letter)' }, { value: 'a3', label: 'A3 (folds to A4)' }, { value: 'double', label: 'Twice the original page' }] },
       { name: 'fold_line', label: 'Mark the fold line', type: 'checkbox', default: false },
     ] },
+  { id: 'workflows', title: 'Workflows', description: 'Chain tools and run them on many files at once, e.g. compress → page numbers → password. Save your recipes.', category: 'Organize', icon: Workflow, color: '#e5322d', route: '/workflows', accept: PDF, multiple: true, actionLabel: 'Open' },
   { id: 'compare', title: 'Compare PDF', description: 'See the differences between two versions side by side: removed text in red, added text in green.', category: 'Organize', icon: FileDiff, color: '#e5322d', api: 'compare', accept: PDF, multiple: true, minFiles: 2, reorder: true, actionLabel: 'Compare',
     options: [] },
 
@@ -230,6 +255,13 @@ export const TOOLS: ToolDef[] = [
       { name: 'deskew', label: 'Straighten tilted text', type: 'checkbox', default: true },
       { name: 'page_size', label: 'Page size', type: 'select', default: 'a4', options: [
         { value: 'a4', label: 'A4' }, { value: 'letter', label: 'US Letter' }, { value: 'fit', label: 'Same as the photo' }] },
+    ] },
+  { id: 'markdown-to-pdf', title: 'Markdown to PDF', description: 'Turn Markdown notes and README files into neatly formatted PDFs.', category: 'Convert to PDF', icon: FileDown, color: '#b45309', api: 'markdown_to_pdf', accept: '.md,.markdown', multiple: true, actionLabel: 'Convert to PDF',
+    options: [
+      { name: 'page_size', label: 'Page size', type: 'select', default: 'a4', options: [{ value: 'a4', label: 'A4' }, { value: 'letter', label: 'US Letter' }, { value: 'a5', label: 'A5' }] },
+      { name: 'font_size', label: 'Text size (pt)', type: 'number', default: '11', min: 7, max: 20 },
+      { name: 'page_numbers', label: 'Add page numbers', type: 'checkbox', default: true },
+      { name: 'merge', label: 'Combine all files into one PDF', type: 'checkbox', default: false },
     ] },
   officeTool('word-to-pdf', 'Word to PDF', '.doc,.docx,.odt,.rtf,.txt', '#2b579a', FileText, 'Word documents (DOC, DOCX, ODT, RTF, TXT)'),
   officeTool('excel-to-pdf', 'Excel to PDF', '.xls,.xlsx,.ods,.csv', '#217346', Sheet, 'Excel spreadsheets (XLS, XLSX, ODS, CSV)'),
@@ -439,6 +471,7 @@ export const toolById = (id: string) => TOOLS.find((t) => t.id === id);
 /** Colour (used as a tint behind icons) and a one-line summary for each category. */
 export const CATEGORY_META: Record<Category, { color: string; blurb: string }> = {
   'View & edit': { color: '#2563eb', blurb: 'Read, annotate, fill and sign — right on your device.' },
+  'AI assistant': { color: '#0f766e', blurb: 'Ask, summarize and translate documents with Claude.' },
   Organize: { color: '#d9480f', blurb: 'Combine, split and rearrange pages.' },
   Optimize: { color: '#16a34a', blurb: 'Smaller, cleaner, print-ready files.' },
   'Convert from PDF': { color: '#4f46e5', blurb: 'Turn PDFs into Word, Excel, images and more.' },

@@ -18,7 +18,11 @@ export function Privacy() {
         <li><b>All other tools</b> (for example conversions, compression, OCR, protect/unlock) send your file over an encrypted
           connection to the {SITE} server. It is processed in a temporary folder that is <b>deleted immediately after the result
           is sent back</b>. Files are not stored, shared, inspected or used for any other purpose.</li>
-        <li><b>The desktop app</b> processes everything on your own computer. Nothing is uploaded.</li>
+        <li><b>The desktop app</b> processes everything on your own computer. Nothing is uploaded, except by the AI tools below.</li>
+        <li><b>AI tools</b> (Chat with PDF, Summarize, Translate) are optional and only work if the operator has enabled them.
+          When you use one, the document and your question are sent to Anthropic, the provider of the Claude AI model,
+          to produce the answer. Anthropic handles that data under its own commercial terms and privacy policy. Don&apos;t use
+          the AI tools for documents you aren&apos;t allowed to share with a third-party service.</li>
       </ul>
 
       <h2>Data we collect</h2>

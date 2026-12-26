@@ -25,6 +25,10 @@ export interface DesktopBridge {
   takeOpenedFiles: () => Promise<DesktopOpenRequest | null>;
   onOpenFiles: (cb: (req: DesktopOpenRequest) => void) => void;
   saveFile: (name: string, data: Uint8Array) => Promise<boolean>;
+  /** AI tools: whether an Anthropic API key is saved (encrypted by the OS) and whether one can be. */
+  aiKeyStatus?: () => Promise<{ configured: boolean; canStore: boolean }>;
+  /** Save (or with '' remove) the key; the app restarts its engine and reloads Settings. */
+  setAiKey?: (key: string) => Promise<{ ok: boolean; error?: string }>;
 }
 
 declare global {

@@ -56,4 +56,4 @@ def tool(name: str, *, accept=None, min_files=1, max_files=1, heavy=False):
 
 
 # Import modules so their @tool decorators register.
-from . import convert, edit, images, organize, pages, scan, security, sign  # noqa: E402,F401
+from . import ai, convert, edit, images, organize, pages, scan, security, sign  # noqa: E402,F401

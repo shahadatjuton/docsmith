@@ -1,7 +1,51 @@
 import { useEffect, useState } from 'react';
-import { CheckCircle2, Loader2, Server, XCircle } from 'lucide-react';
+import { CheckCircle2, KeyRound, Loader2, Server, XCircle } from 'lucide-react';
 import { getCapabilities, testServer, type Capabilities } from '../lib/api';
 import { apiBase, defaultServer, isDesktop, needsServerSetting, platformName, setServer, storedServer } from '../lib/platform';
+
+/** Desktop app: the user's own Anthropic API key turns on the AI tools. Stored encrypted by the operating system. */
+function AiKeySettings() {
+  const bridge = window.docsmithDesktop;
+  const [status, setStatus] = useState<{ configured: boolean; canStore: boolean } | null>(null);
+  const [key, setKey] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => { bridge?.aiKeyStatus?.().then(setStatus); }, [bridge]);
+  if (!bridge?.setAiKey || !status) return null;
+  const save = async (value: string) => {
+    setBusy(true); setError('');
+    const res = await bridge.setAiKey!(value);
+    if (!res.ok) { setError(res.error || 'Could not save the key.'); setBusy(false); }
+    // on success the app restarts its engine and reloads this page
+  };
+  return (
+    <div className="panel settings-block">
+      <h3><KeyRound size={18} /> AI features</h3>
+      <p className="muted small">
+        Chat with PDF, Summarize and Translate use Claude by Anthropic. Add your own Anthropic API key to turn them on;
+        usage is billed to your Anthropic account, and documents you use with these tools are sent to Anthropic.
+        The key is stored encrypted on this computer.
+      </p>
+      {status.configured ? (
+        <div className="row row--start">
+          <span className="badge badge--ok"><CheckCircle2 size={13} /> AI tools are on</span>
+          <button className="btn btn--sm" disabled={busy} onClick={() => save('')}>{busy ? <Loader2 size={14} className="spin" /> : null} Remove key</button>
+        </div>
+      ) : (
+        <form className="row row--start" onSubmit={(e) => { e.preventDefault(); save(key); }}>
+          <input type="password" autoComplete="off" placeholder="sk-ant-…" aria-label="Anthropic API key" value={key}
+            onChange={(e) => setKey(e.target.value)} style={{ flex: '1 1 260px' }} disabled={!status.canStore} />
+          <button className="btn btn--primary" type="submit" disabled={busy || !key.trim() || !status.canStore}>
+            {busy ? <Loader2 size={16} className="spin" /> : null} Save key
+          </button>
+        </form>
+      )}
+      {!status.canStore && <p className="error small">This computer has no secure key storage, so the key can’t be saved.</p>}
+      {error && <p className="error small"><XCircle size={14} /> {error}</p>}
+      <p className="muted small">Get a key at console.anthropic.com → API keys.</p>
+    </div>
+  );
+}
 
 export default function Settings() {
   const [url, setUrl] = useState(storedServer() || defaultServer());
@@ -31,6 +75,7 @@ export default function Settings() {
     ['Office documents to PDF', caps.office],
     ['OCR (scanned PDFs)', caps.ocr],
     ['PDF/A and best compression', caps.ghostscript],
+    ['AI tools (Chat, Summarize, Translate)', Boolean(caps.ai)],
   ] as const;
 
   return (
@@ -58,6 +103,8 @@ export default function Settings() {
           {state === 'error' && <p className="error small"><XCircle size={14} /> {message}</p>}
         </div>
       )}
+
+      {isDesktop() && <AiKeySettings />}
 
       <div className="panel settings-block">
         <h3>About</h3>

@@ -1,5 +1,5 @@
 // Docsmith desktop app: starts the bundled PDF server on a private local port and shows the UI in a window.
-const { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, screen, shell } = require('electron');
+const { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, safeStorage, screen, shell } = require('electron');
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const http = require('node:http');
@@ -89,6 +89,21 @@ app.on('open-file', (e, filePath) => { e.preventDefault(); queueOpen(null, [file
   if (route) pendingOpen = { route, paths };
 }
 
+// ------------------------------------------------------------------ settings (AI key, encrypted with the OS keystore)
+const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
+function readSettings() {
+  try { return JSON.parse(fs.readFileSync(settingsFile(), 'utf8')); } catch { return {}; }
+}
+function writeSettings(settings) {
+  fs.writeFileSync(settingsFile(), JSON.stringify(settings));
+}
+/** The user's Anthropic API key for the AI tools, or '' when none is saved. Never written to disk unencrypted. */
+function aiKey() {
+  const { aiKey: stored } = readSettings();
+  if (!stored || !safeStorage.isEncryptionAvailable()) return '';
+  try { return safeStorage.decryptString(Buffer.from(stored, 'base64')); } catch { return ''; }
+}
+
 // ------------------------------------------------------------------ local server
 function freePort() {
   return new Promise((resolve, reject) => {
@@ -142,6 +157,7 @@ async function startServer() {
       MAX_HEAVY_JOBS: '2',
       CORS_ORIGINS: '',          // only the app's own window talks to it
       PYTHONUNBUFFERED: '1',
+      ANTHROPIC_API_KEY: aiKey(), // AI tools: the key the user saved in Settings ('' = AI off)
     },
   });
   const keepLog = (d) => { serverLog = (serverLog + d.toString()).slice(-8000); };
@@ -265,6 +281,27 @@ ipcMain.handle('save-file', async (_e, name, data) => {
   if (canceled || !filePath) return false;
   await fs.promises.writeFile(filePath, Buffer.from(data));
   return true;
+});
+
+ipcMain.handle('ai-key-status', () => ({ configured: Boolean(aiKey()), canStore: safeStorage.isEncryptionAvailable() }));
+
+ipcMain.handle('set-ai-key', async (_e, key) => {
+  const value = typeof key === 'string' ? key.trim() : '';
+  if (value && (value.length < 20 || value.length > 400 || /\s/.test(value))) return { ok: false, error: 'That doesn’t look like an API key.' };
+  if (value && !safeStorage.isEncryptionAvailable()) return { ok: false, error: 'This computer can’t store the key securely (no system keyring).' };
+  const settings = readSettings();
+  if (value) settings.aiKey = safeStorage.encryptString(value).toString('base64');
+  else delete settings.aiKey;
+  writeSettings(settings);
+  // Restart the engine so it picks up the change, then reopen Settings on its new address.
+  stopServer();
+  try {
+    await startServer();
+    setTimeout(() => win && win.loadURL(`${serverUrl}/settings`), 50);
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
 });
 
 // ------------------------------------------------------------------ menu

@@ -19,6 +19,7 @@ export function runsOnDevice(t: ToolDef) {
 
 /** Why a tool can't run here, or '' if it can. */
 export function unavailable(t: ToolDef, caps: Capabilities | null): string {
+  if (t.needs === 'ai' && caps && !caps.ai) return 'AI isn’t set up on this server';
   if (!t.api) return '';
   if (runsOnDevice(t)) return '';
   if (needsServerSetting() && !apiBase()) return 'Needs a server — set it in Settings';

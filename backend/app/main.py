@@ -23,6 +23,7 @@ from starlette.datastructures import UploadFile
 from . import accounts, billing
 from .accounts import QuotaError, check_quota, record_task
 from .tools import REGISTRY
+from .tools.ai import ai_enabled
 from .utils import ToolError, which
 
 log = logging.getLogger("pdftools")
@@ -113,6 +114,7 @@ def capabilities():
         "office": bool(soffice),
         "ghostscript": bool(which("gs", "gswin64c", "gswin32c")),
         "ocr": bool(which("tesseract")),
+        "ai": ai_enabled(),
         "max_upload_mb": MAX_UPLOAD_MB,
         "accounts": accounts.QUOTAS_ENABLED,
         "plans": accounts.PLANS if accounts.QUOTAS_ENABLED else None,

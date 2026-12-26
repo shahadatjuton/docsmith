@@ -27,6 +27,8 @@ PyInstaller.__main__.run([
     "--collect-data", "pyhanko",
     "--collect-all", "uharfbuzz",                     # fonts in signature stamps
     "--hidden-import", "cv2",                         # document scanning
+    "--collect-submodules", "anthropic",              # AI tools (Claude), imported lazily
+    "--collect-submodules", "markdown_it",            # Markdown to PDF
     # Not used by Docsmith, but pulled in by dependencies (layout AI model, GUI, test tools):
     "--exclude-module", "onnxruntime",
     "--exclude-module", "pymupdf.layout",
